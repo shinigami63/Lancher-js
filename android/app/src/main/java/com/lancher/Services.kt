@@ -8,11 +8,12 @@ import android.service.notification.StatusBarNotification
 import android.view.accessibility.AccessibilityEvent
 import org.json.JSONObject
 
-/** Counts notifications per app for icon badges. */
+/** Counts notifications per app for icon badges, and serves them to the long-press menu. */
 class BadgeService : NotificationListenerService() {
   companion object {
     @Volatile var counts: Map<String, Int> = emptyMap()
     @Volatile var connected = false
+    @Volatile var instance: BadgeService? = null
 
     fun json(): String {
       val o = JSONObject()
@@ -23,18 +24,27 @@ class BadgeService : NotificationListenerService() {
 
   override fun onListenerConnected() {
     connected = true
+    instance = this
     refresh()
+    // Tells an open long-press menu to load again: access may have just been given.
+    LancherEvents.emit("notifications", JSONObject().put("pkg", "*").toString())
   }
 
   override fun onListenerDisconnected() {
     connected = false
+    instance = null
     counts = emptyMap()
     LancherEvents.emit("badges", json())
   }
 
-  override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
+  override fun onNotificationPosted(sbn: StatusBarNotification?) = changed(sbn)
 
-  override fun onNotificationRemoved(sbn: StatusBarNotification?) = refresh()
+  override fun onNotificationRemoved(sbn: StatusBarNotification?) = changed(sbn)
+
+  private fun changed(sbn: StatusBarNotification?) {
+    refresh()
+    sbn?.let { LancherEvents.emit("notifications", JSONObject().put("pkg", it.packageName).toString()) }
+  }
 
   private fun refresh() {
     val active = try {

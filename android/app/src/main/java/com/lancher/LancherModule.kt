@@ -542,6 +542,25 @@ class LancherModule(private val ctx: ReactApplicationContext) :
 
   override fun getBadges(): String = BadgeService.json()
 
+  // ------------------------------------------------- notifications in the menu
+
+  override fun getNotifications(pkg: String, promise: Promise) = bg(promise) {
+    if (!isNotificationAccessEnabled()) {
+      JSONObject().put("access", false).put("items", JSONArray()).toString()
+    } else {
+      NotificationHub.reconnect(ctx)
+      NotificationHub.forPackage(ctx, pkg).put("access", true).toString()
+    }
+  }
+
+  override fun notificationAction(key: String, index: Double, text: String?, promise: Promise) = bg(promise) {
+    NotificationHub.act(ctx, key, index.toInt(), text)
+  }
+
+  override fun openNotification(key: String): Boolean = NotificationHub.open(ctx, key)
+
+  override fun dismissNotification(key: String): Boolean = NotificationHub.dismiss(key)
+
   // ---------------------------------------------------------------- widgets
 
   override fun getWidgetProviders(promise: Promise) = bg(promise) {

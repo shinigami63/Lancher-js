@@ -28,6 +28,7 @@ export const defaultSettings: Settings = {
   smartCategories: true,
   hiddenLock: true,
   badges: 'dot',
+  menuNotifications: true,
   gestures: {
     doubleTap: {type: 'lock'},
     swipeDown: {type: 'notifications'},

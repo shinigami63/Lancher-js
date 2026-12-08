@@ -108,6 +108,8 @@ export interface Settings {
   smartCategories: boolean;
   hiddenLock: boolean;
   badges: 'off' | 'dot' | 'count';
+  /** Show the app's notifications, with reply, in the long-press menu. */
+  menuNotifications: boolean;
   gestures: {
     doubleTap: GestureAction;
     swipeDown: GestureAction;
@@ -164,6 +166,45 @@ export interface Shortcut {
   pkg: string;
   label: string;
   icon?: string;
+}
+
+/** One message in a chat notification. */
+export interface NotifMessage {
+  sender: string;
+  text: string;
+  time: number;
+  me: boolean;
+}
+
+/** A button on a notification. `reply` means it has a text box (Android's inline reply). */
+export interface NotifAction {
+  index: number;
+  title: string;
+  reply: boolean;
+  choices: string[];
+  kind: 'reply' | 'markRead' | 'delete' | 'call' | 'other';
+}
+
+/** One notification: for chat apps this is one conversation. */
+export interface AppNotification {
+  key: string;
+  time: number;
+  title: string;
+  text: string;
+  subText: string;
+  group: boolean;
+  clearable: boolean;
+  canOpen: boolean;
+  avatar?: string;
+  messages: NotifMessage[];
+  lines: string[];
+  actions: NotifAction[];
+}
+
+export interface AppNotifications {
+  /** Notification access is granted. */
+  access: boolean;
+  items: AppNotification[];
 }
 
 export interface Contact {

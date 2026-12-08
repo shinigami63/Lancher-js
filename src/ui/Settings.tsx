@@ -28,7 +28,7 @@ const PAGES: {id: string; title: string; subtitle: string; glyph: string}[] = [
   {id: 'drawer', title: 'App drawer', subtitle: 'Columns, sorting, categories, hidden apps', glyph: '▦'},
   {id: 'gestures', title: 'Gestures', subtitle: 'Double-tap, swipes', glyph: '👆'},
   {id: 'search', title: 'Search', subtitle: 'Contacts, web engine, shortcuts', glyph: '⌕'},
-  {id: 'badges', title: 'Notification badges', subtitle: 'Dots or counts on icons', glyph: '●'},
+  {id: 'badges', title: 'Notifications', subtitle: 'Badges on icons, replies from the app menu', glyph: '●'},
   {id: 'claude', title: 'Claude bridge', subtitle: 'Let Claude arrange your launcher', glyph: '✳'},
   {id: 'backup', title: 'Backup & restore', subtitle: 'Save your layout to a file', glyph: '⇅'},
   {id: 'updates', title: 'Updates', subtitle: 'Check for and install new builds', glyph: '⬆'},
@@ -501,9 +501,15 @@ function Badges() {
           value={st.badges}
           onChange={v => updateSettings({badges: v})}
         />
+        <ToggleRow
+          title="Notifications in the app menu"
+          subtitle="Long-press an app to see its notifications, grouped by chat, and reply from there"
+          value={st.menuNotifications}
+          onChange={v => updateSettings({menuNotifications: v})}
+        />
         <Row
           title={system.notificationAccess ? '✓ Notification access is on' : 'Give notification access'}
-          subtitle="Lancher only counts notifications per app; it does not keep or send them anywhere."
+          subtitle="Lancher reads notifications only to show them on your phone; it does not keep or send them anywhere."
           onPress={() => native.openSystem('notificationAccess')}
         />
       </Section>

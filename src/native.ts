@@ -2,6 +2,7 @@ import {DeviceEventEmitter, EmitterSubscription} from 'react-native';
 import Native from '../specs/NativeLancher';
 import type {
   AppInfo,
+  AppNotifications,
   BuildInfo,
   Contact,
   IconPackInfo,
@@ -62,6 +63,13 @@ export const native = {
 
   getBadges: (): Record<string, number> => parse<Record<string, number>>(Native.getBadges(), {}),
 
+  getNotifications: async (pkg: string): Promise<AppNotifications> =>
+    parse<AppNotifications>(await Native.getNotifications(pkg), {access: false, items: []}),
+  notificationAction: (key: string, index: number, text: string | null = null) =>
+    Native.notificationAction(key, index, text),
+  openNotification: (key: string): boolean => Native.openNotification(key),
+  dismissNotification: (key: string): boolean => Native.dismissNotification(key),
+
   getWidgetProviders: async (): Promise<WidgetProvider[]> =>
     parse<WidgetProvider[]>(await Native.getWidgetProviders(), []),
   addWidget: (provider: string) => Native.addWidget(provider),
@@ -85,6 +93,7 @@ export const native = {
 export type NativeEvent =
   | 'appsChanged'
   | 'badges'
+  | 'notifications'
   | 'homePressed'
   | 'launcherVisible'
   | 'wallpaperChanged'

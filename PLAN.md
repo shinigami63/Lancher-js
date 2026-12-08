@@ -6,7 +6,7 @@ favourites on the home screen, and the full icon grid in the swipe-up drawer.
 It's built to look good first: smooth animations, blurred glass panels and colours
 taken from your wallpaper.
 
-**Status:** every phase below is written and builds into an APK (version 0.2.0). Nothing has been
+**Status:** every phase below is written and builds into an APK (version 0.3.0). Nothing has been
 tried on a real phone yet, so each item is "built, needs testing". `[x]` means built.
 
 ---
@@ -86,6 +86,9 @@ Lets Claude (through your phone connector's shell) read and change the launcher.
 ## Phase 6: Extras
 - [x] Backup & restore: layout and settings to a file in Downloads (same format as `export_layout`)
 - [x] Notification badges: dots or counts on icons (needs notification access)
+- [x] Notifications in the long-press menu: one card per chat with its recent messages (group
+      chats show who said what), reply from the menu through the app's own reply box, the app's
+      buttons ("Mark as read"), dismiss, clear all, tap to open the chat
 - [x] Widgets: add real Android widgets under the clock, resize, reorder, swipe between them
 
 ## Smart extras added along the way

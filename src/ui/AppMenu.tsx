@@ -20,6 +20,7 @@ import {useTheme} from '../theme';
 import type {Shortcut} from '../types';
 import {IconImage} from './AppIcon';
 import {Sheet, Txt} from './kit';
+import {AppNotificationsView} from './Notifications';
 
 type MenuOverlay = Extract<Overlay, {type: 'appMenu'}>;
 
@@ -29,6 +30,8 @@ export function AppMenu({o}: {o: MenuOverlay}) {
   const state = launcher.use(s => s);
   const catMap = useCategoryMap();
   const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);
+  // While a reply is being typed, the menu shows only that chat.
+  const [replying, setReplying] = useState(false);
 
   useEffect(() => {
     native.getShortcuts(o.key).then(setShortcuts).catch(() => {});
@@ -141,7 +144,8 @@ export function AppMenu({o}: {o: MenuOverlay}) {
           </Pressable>
         </View>
       </View>
-      {shortcuts.length ? (
+      <AppNotificationsView app={app} onReplying={setReplying} />
+      {shortcuts.length && !replying ? (
         <View style={[styles.shortcuts, {backgroundColor: t.chip}]}>
           {shortcuts.map(s => (
             <Pressable
@@ -157,18 +161,20 @@ export function AppMenu({o}: {o: MenuOverlay}) {
           ))}
         </View>
       ) : null}
-      <ScrollView horizontal={false} contentContainerStyle={styles.grid}>
-        {actions.map(a => (
-          <Pressable key={a.label} onPress={a.onPress} style={({pressed}) => [styles.action, {backgroundColor: pressed ? t.chipActive : t.chip}]}>
-            <Txt size={20} color={a.danger ? '#ff6b6b' : t.accent}>
-              {a.glyph}
-            </Txt>
-            <Txt size={12.5} dim={!a.danger} color={a.danger ? '#ff6b6b' : undefined} numberOfLines={1} style={styles.actionLabel}>
-              {a.label}
-            </Txt>
-          </Pressable>
-        ))}
-      </ScrollView>
+      {replying ? null : (
+        <ScrollView horizontal={false} contentContainerStyle={styles.grid}>
+          {actions.map(a => (
+            <Pressable key={a.label} onPress={a.onPress} style={({pressed}) => [styles.action, {backgroundColor: pressed ? t.chipActive : t.chip}]}>
+              <Txt size={20} color={a.danger ? '#ff6b6b' : t.accent}>
+                {a.glyph}
+              </Txt>
+              <Txt size={12.5} dim={!a.danger} color={a.danger ? '#ff6b6b' : undefined} numberOfLines={1} style={styles.actionLabel}>
+                {a.label}
+              </Txt>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
     </Sheet>
   );
 }

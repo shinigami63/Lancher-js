@@ -44,6 +44,13 @@ export interface Spec extends TurboModule {
   // ---- badges ----
   getBadges(): string;
 
+  // ---- notifications in the long-press menu ----
+  getNotifications(pkg: string): Promise<string>;
+  /** Presses a notification button; with text, fills in its reply box first. */
+  notificationAction(key: string, index: number, text: string | null): Promise<boolean>;
+  openNotification(key: string): boolean;
+  dismissNotification(key: string): boolean;
+
   // ---- widgets ----
   getWidgetProviders(): Promise<string>;
   addWidget(provider: string): Promise<number>;

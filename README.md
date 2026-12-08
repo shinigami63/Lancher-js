@@ -12,6 +12,8 @@ the phone's shell.
   and reorder them, and move apps in or out by hand.
 - **Look:** Material You colours from your wallpaper, light, dark or AMOLED, glass panels, icon
   shapes and icon packs, fonts, grid size, gradient wallpapers.
+- **Notifications in the app menu:** long-press an app to see its notifications, one card per
+  chat with the recent messages. Reply from there, mark as read, dismiss, or tap to open the chat.
 - **Also:** hidden apps behind your fingerprint, rename apps, custom icons, app shortcuts,
   notification badges, gestures, backup and restore.
 
@@ -33,7 +35,8 @@ Optional, from Lancher's settings:
 
 - **Gestures** (lock, notifications, recents, screenshot): turn on *Lancher gestures* in
   Accessibility.
-- **Badges:** allow notification access.
+- **Badges and notifications in the app menu:** allow notification access (Settings ›
+  Notifications). Lancher reads notifications only to show them; nothing leaves the phone.
 - **Contacts in search:** allow contacts.
 - **Claude bridge:** see below.
 
