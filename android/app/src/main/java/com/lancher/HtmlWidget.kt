@@ -133,6 +133,7 @@ class HtmlWidgetView(private val reactContext: ThemedReactContext) : FrameLayout
   // A sideways drag that starts on a widget is the widget's (sliders, swipe away); an up and
   // down one is left free to scroll the widget panel.
   override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+    if (ev.actionMasked != MotionEvent.ACTION_MOVE) android.util.Log.i("LTOUCH", "web action " + ev.actionMasked)
     when (ev.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         downX = ev.x

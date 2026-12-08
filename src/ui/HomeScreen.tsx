@@ -192,7 +192,8 @@ export function HomeScreen() {
           !runtime.get().overlays.length &&
           (Math.abs(g.dy) > 14 || Math.abs(g.dx) > 20),
         onPanResponderTerminationRequest: () => !drag.current,
-        onPanResponderGrant: () => {
+        onPanResponderGrant: ev => {
+          console.log('TOUCH home granted at', Math.round(ev.nativeEvent.pageX), Math.round(ev.nativeEvent.pageY), 'target', String((ev.nativeEvent as any).target));
           const gs = gesture.current;
           gs.mode = null;
           gs.menu = false;

@@ -1,6 +1,7 @@
 package t.media;
 
 import android.app.Activity;
+import android.content.*;
 import android.graphics.*;
 import android.media.MediaMetadata;
 import android.media.session.*;
@@ -35,7 +36,11 @@ public class Main extends Activity {
         .putString(MediaMetadata.METADATA_KEY_ARTIST, "M83")
         .putLong(MediaMetadata.METADATA_KEY_DURATION, 244000)
         .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art).build());
-    state(PlaybackState.STATE_PLAYING, 83000);
     s.setActive(true);
+    registerReceiver(new BroadcastReceiver() {
+      public void onReceive(Context c, Intent i) {
+        state("t.media.PLAY".equals(i.getAction()) ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_NONE, 83000);
+      }
+    }, new IntentFilter() {{ addAction("t.media.PLAY"); addAction("t.media.STOP"); }}, Context.RECEIVER_EXPORTED);
   }
 }

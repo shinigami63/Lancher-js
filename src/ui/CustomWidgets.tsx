@@ -54,7 +54,13 @@ export function HtmlFrame({widget, feed, onReady}: {widget: CustomWidget; feed: 
     // Takes the touch, so home screen swipes and long-press leave the widget alone.
     <View
       style={StyleSheet.absoluteFill}
-      onStartShouldSetResponder={() => true}
+      onStartShouldSetResponder={() => {
+        console.log('TOUCH widget asked');
+        return true;
+      }}
+      onResponderGrant={() => console.log('TOUCH widget granted')}
+      onResponderRelease={() => console.log('TOUCH widget released')}
+      onResponderTerminate={() => console.log('TOUCH widget terminated')}
       onResponderTerminationRequest={() => false}>
       <LancherHtmlView
         style={StyleSheet.absoluteFill}
