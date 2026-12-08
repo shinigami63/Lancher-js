@@ -8,7 +8,7 @@ import type {CustomWidget} from '../types';
 export const NOW_PLAYING_NAME = 'Now playing';
 
 const CSS = `
-#w{position:absolute;inset:0;container-type:size}
+#w{position:absolute;inset:0 1px 1px 0;container-type:size}
 #card{position:relative;width:100%;height:100%;border-radius:28px;overflow:hidden;color:#fff;
   isolation:isolate;touch-action:none;
   display:grid;gap:0 14px;padding:14px 16px 12px 14px;
