@@ -227,7 +227,10 @@ function Card({
         height,
         transform: [{translateX: trail}, {scale: edit.interpolate({inputRange: [0, 1], outputRange: [1, 0.965]})}],
       }}>
-      <View style={StyleSheet.absoluteFill} pointerEvents={editing ? 'none' : 'auto'}>
+      <View
+        style={StyleSheet.absoluteFill}
+        pointerEvents={editing ? 'none' : 'auto'}
+        onStartShouldSetResponder={() => !item.custom}>
         {item.custom ? (
           <HtmlFrame widget={item.custom} feed={feed} />
         ) : (

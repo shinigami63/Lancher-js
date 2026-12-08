@@ -7,6 +7,8 @@ import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.SimpleViewManager
@@ -15,9 +17,10 @@ import com.facebook.react.uimanager.ViewManagerDelegate
 import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.viewmanagers.LancherWidgetViewManagerDelegate
 import com.facebook.react.viewmanagers.LancherWidgetViewManagerInterface
+import java.io.File
+import kotlin.math.abs
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 object WidgetHostHolder {
   private const val HOST_ID = 0x1A4C
@@ -112,6 +115,27 @@ class WidgetContainer(private val reactContext: ThemedReactContext) : FrameLayou
         v.updateAppWidgetSize(null, wDp.toInt(), hDp.toInt(), wDp.toInt(), hDp.toInt())
       }
     } catch (_: Exception) {}
+  }
+
+  private var downX = 0f
+  private var downY = 0f
+  private val slop = ViewConfiguration.get(reactContext).scaledTouchSlop
+
+  // A tap on an Android widget is the widget's own. Once the finger travels it is a swipe, and
+  // the screen around it (paging, scrolling, home gestures) may take over.
+  override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+    when (ev.actionMasked) {
+      MotionEvent.ACTION_DOWN -> {
+        downX = ev.x
+        downY = ev.y
+        parent?.requestDisallowInterceptTouchEvent(true)
+      }
+      MotionEvent.ACTION_MOVE ->
+          if (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop) {
+            parent?.requestDisallowInterceptTouchEvent(false)
+          }
+    }
+    return super.dispatchTouchEvent(ev)
   }
 
   // React Native lays out its own views only; lay out the native child ourselves.
