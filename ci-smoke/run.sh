@@ -68,24 +68,8 @@ python3 ci-smoke/tap.py "＋"; sleep 3
 python3 ci-smoke/tap.py "Search widgets"; sleep 1
 adb shell input text Analog; sleep 2
 adb shell input keyevent BACK; sleep 2
-adb shell input tap 968 596; sleep 6; shot 13_panel_app_widget
-python3 ci-smoke/tap.py "Edit"; sleep 2; shot 14_edit
-adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml > shots/edit.xml
-python3 - <<'PY'
-import re, subprocess
-x = open('shots/edit.xml').read()
-found = re.findall(r'content-desc="Move to the home screen"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
-if found:
-    a, b, c, d = map(int, found[-1])
-    subprocess.run(['adb', 'shell', 'input', 'tap', str((a + c) // 2), str((b + d) // 2)])
-else:
-    print('no home button')
-PY
-sleep 2
-adb shell input keyevent HOME; sleep 4
-shot 15_home_app_widget
-mark "app widget tap"; press 540 ${AW_Y:-760} 160; sleep 4; shot 16_after_app_widget_tap
-adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -2 > shots/top.txt
+adb shell input tap 968 596; sleep 6; shot 13a_after_pick
+python3 ci-smoke/appwidget.py
 adb shell input keyevent HOME; sleep 3
 mark "menu"; press 540 1000 1200; sleep 3; shot 17_menu
 adb shell input keyevent BACK

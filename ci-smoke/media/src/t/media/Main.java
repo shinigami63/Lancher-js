@@ -29,6 +29,7 @@ public class Main extends Activity {
       public void onPause() { Log.i("MEDIATEST", "pause"); state(PlaybackState.STATE_PAUSED, 90000); }
       public void onPlay() { Log.i("MEDIATEST", "play"); state(PlaybackState.STATE_PLAYING, 90000); }
       public void onSkipToNext() { Log.i("MEDIATEST", "next"); }
+      public void onSkipToPrevious() { Log.i("MEDIATEST", "previous"); }
       public void onSeekTo(long pos) { Log.i("MEDIATEST", "seek " + pos); }
     });
     s.setMetadata(new MediaMetadata.Builder()
