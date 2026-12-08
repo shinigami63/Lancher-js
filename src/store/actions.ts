@@ -583,3 +583,45 @@ export function autoFillDock(apps: AppInfo[]) {
   });
   launcher.set({dock});
 }
+
+/**
+ * A photo set from here is cropped and scaled to the screen. At any other size some displays
+ * blink on bright details. The phone's own picker stays one tap away.
+ */
+export function chooseWallpaper() {
+  openOverlay({
+    type: 'choice',
+    title: 'Wallpaper',
+    options: [
+      {label: 'Choose a photo', value: 'photo', hint: 'Fits your screen'},
+      {label: "Phone's wallpaper picker", value: 'phone'},
+    ],
+    onPick: async pick => {
+      if (pick === 'phone') {
+        native.openSystem('wallpaperPicker');
+        return;
+      }
+      const uri = await native.pickImage();
+      if (!uri) {
+        return;
+      }
+      openOverlay({
+        type: 'choice',
+        title: 'Set it on',
+        options: [
+          {label: 'Home and lock screen', value: 'both'},
+          {label: 'Home screen', value: 'home'},
+          {label: 'Lock screen', value: 'lock'},
+        ],
+        onPick: async target => {
+          toast('Setting wallpaper…');
+          try {
+            await native.setWallpaperFromSource(uri, target);
+          } catch {
+            toast('Could not set the wallpaper');
+          }
+        },
+      });
+    },
+  });
+}

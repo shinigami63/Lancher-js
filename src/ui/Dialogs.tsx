@@ -1,7 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import {Image, Pressable, StyleSheet, View} from 'react-native';
 import {native} from '../native';
-import {labelOf, setCustomIcon} from '../store/actions';
+import {chooseWallpaper, labelOf, setCustomIcon} from '../store/actions';
 import {openPanel} from '../store/panel';
 import {closeOverlay, launcher, openOverlay, Overlay, replaceOverlay, runtime, toast, updateSettings} from '../store/store';
 import {useTheme} from '../theme';
@@ -211,7 +211,7 @@ export function HomeMenu() {
   const items: {glyph: string; label: string; onPress: () => void}[] = [
     {glyph: '🖼️', label: 'Wallpaper', onPress: () => {
       closeOverlay();
-      native.openSystem('wallpaperPicker');
+      chooseWallpaper();
     }},
     {glyph: '🧩', label: 'Widgets', onPress: () => replaceOverlay({type: 'widgets'})},
     {glyph: '🪟', label: 'Widget panel', onPress: () => {

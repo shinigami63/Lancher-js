@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ImageDecoder
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -19,6 +20,7 @@ import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.ByteBuffer
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -51,6 +53,15 @@ object ImageLoader {
   /** Decodes an image, downsampling so the longest side is about [maxSide]. */
   fun load(context: Context, source: String, maxSide: Int): Bitmap {
     val bytes = readBytes(context, source)
+    // ImageDecoder turns camera photos the right way up, which BitmapFactory does not.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      return ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
+        var sample = 1
+        while (max(info.size.width, info.size.height) / (sample * 2) >= maxSide) sample *= 2
+        decoder.setTargetSampleSize(sample)
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+      }
+    }
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     var sample = 1
@@ -83,7 +94,8 @@ object Wallpapers {
 
   fun setFromSource(context: Context, source: String, target: String) {
     val (w, h) = screenSize(context)
-    val bmp = ImageLoader.load(context, source, max(w, h) * 2)
+    // Sharp enough for any crop, without holding a 50 MP photo at full size.
+    val bmp = ImageLoader.load(context, source, max(w, h) * 3 / 2)
     WallpaperManager.getInstance(context).setBitmap(fit(bmp, w, h), null, true, which(target))
   }
 

@@ -49,6 +49,7 @@ jest.mock('../specs/NativeLancher', () => {
 
 import {handleBridgeCommand} from '../src/bridge';
 import {reloadApps} from '../src/bootstrap';
+import {chooseWallpaper} from '../src/store/actions';
 import {createDefaultState} from '../src/store/defaults';
 import {launcher, runtime} from '../src/store/store';
 import {autoCategories, buildCategoryMap} from '../src/utils/categorize';
@@ -210,5 +211,22 @@ describe('Claude bridge', () => {
     expect(state.settings.bridge.token).toBe('');
     // A renamed app is still found by its new name.
     expect((await send({cmd: 'get_app', app: 'Chats'})).ok).toBe(true);
+  });
+});
+
+describe('wallpaper', () => {
+  const sheet = () => runtime.get().overlays[runtime.get().overlays.length - 1] as unknown as {title: string; onPick: (v: string) => Promise<void>};
+
+  it('asks where to put a photo before setting it', async () => {
+    const native = jest.requireMock('../specs/NativeLancher').default as Record<string, unknown>;
+    const set = jest.fn(() => Promise.resolve(true));
+    Object.assign(native, {pickImage: () => Promise.resolve('content://photo/1'), setWallpaperFromSource: set, haptic: () => {}});
+    runtime.set({overlays: []});
+    chooseWallpaper();
+    await sheet().onPick('photo');
+    expect(sheet().title).toBe('Set it on');
+    await sheet().onPick('both');
+    expect(set).toHaveBeenCalledWith('content://photo/1', 'both');
+    runtime.set({overlays: [], toast: null});
   });
 });

@@ -2,7 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {PermissionsAndroid, Platform, Share, StyleSheet, View} from 'react-native';
 import {refreshSystem, refreshWeather} from '../bootstrap';
 import {native} from '../native';
-import {GESTURE_LABELS, openDrawer} from '../store/actions';
+import {chooseWallpaper, GESTURE_LABELS, openDrawer} from '../store/actions';
 import {createDefaultState} from '../store/defaults';
 import {
   closeOverlay,
@@ -223,7 +223,7 @@ function Appearance() {
         </View>
       </Section>
       <Section title="Wallpaper">
-        <Row title="Change wallpaper" subtitle="Your phone's wallpaper picker" onPress={() => native.openSystem('wallpaperPicker')} />
+        <Row title="Change wallpaper" subtitle="A photo fitted to your screen, or the phone's picker" onPress={chooseWallpaper} />
         <Row
           title="Gradient wallpaper"
           subtitle="Made by Lancher, sharp on any screen"

@@ -162,8 +162,11 @@ From top to bottom:
 - Settings › Appearance: theme (system, light, dark, AMOLED black), accent colour (from the
   wallpaper with Material You, or any colour), glass panels, wallpaper blur behind the drawer,
   font, icon shape, icon pack, icon size, labels.
-- **Wallpaper:** home screen menu › Wallpaper, or Settings › Appearance: pick a picture or one
-  of the gradient presets (Aurora, Midnight, Sunset, Ocean…) for home, lock screen or both.
+- **Wallpaper:** home screen menu › Wallpaper, or Settings › Appearance › Change wallpaper:
+  **Choose a photo** (centre-cropped and scaled to the exact screen size, for home, lock screen
+  or both) or the phone's own wallpaper picker. Pictures set from Lancher or the bridge are
+  always resized this way; ones set from the phone's picker are not. Settings › Appearance also
+  has gradient presets (Aurora, Midnight, Sunset, Ocean…).
 
 ## Settings pages
 
