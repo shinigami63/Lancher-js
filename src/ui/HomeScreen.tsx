@@ -11,7 +11,6 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {native} from '../native';
 import {
-  closeDrawer,
   deleteFolder,
   drawerProgress,
   dropItem,
@@ -164,6 +163,8 @@ export function HomeScreen() {
     lastTap: number;
     /** The finger came down on the home screen itself, not on something that handed it over. */
     fromStart: boolean;
+    /** This swipe already sent the drawer on its way. */
+    opened: boolean;
   }>({
     mode: null,
     side: 'right',
@@ -171,6 +172,7 @@ export function HomeScreen() {
     menu: false,
     lastTap: 0,
     fromStart: false,
+    opened: false,
   });
 
   const pan = useMemo(
@@ -212,6 +214,7 @@ export function HomeScreen() {
           }
           gs.mode = null;
           gs.menu = false;
+          gs.opened = false;
           // Long-press means holding still from the start, never a swipe that began elsewhere.
           if (!drag.current && gs.fromStart) {
             gs.timer = setTimeout(() => {
@@ -254,8 +257,11 @@ export function HomeScreen() {
             }
           }
           if (gs.mode === 'up') {
-            const p = Math.max(0, Math.min(1, -g.dy / (live.current.height * 0.55)));
-            drawerProgress.setValue(p);
+            // The drawer does not follow the finger: a short swipe opens it by itself.
+            if (!gs.opened && g.dy < -24) {
+              gs.opened = true;
+              openDrawer();
+            }
           } else if (gs.mode === 'panel') {
             const pulled = gs.side === 'right' ? -g.dx : g.dx;
             panelProgress.setValue(Math.max(0, Math.min(1, pulled / live.current.width)));
@@ -276,10 +282,9 @@ export function HomeScreen() {
           }
           const st = live.current.settings;
           if (gs.mode === 'up') {
-            if (-g.dy > live.current.height * 0.15 || g.vy < -0.35) {
+            // A quick flick that was over before it travelled far.
+            if (!gs.opened && g.dy < -12 && g.vy < -0.3) {
               openDrawer();
-            } else {
-              closeDrawer();
             }
           } else if (gs.mode === 'panel') {
             const dir = gs.side === 'right' ? -1 : 1;
@@ -313,9 +318,6 @@ export function HomeScreen() {
             setDragging(null);
             setHover(null);
           }
-          if (gs.mode === 'up' && !runtime.get().drawerOpen) {
-            closeDrawer();
-          }
           if (gs.mode === 'panel' && !runtime.get().panel?.open) {
             closePanel();
           }
@@ -328,7 +330,7 @@ export function HomeScreen() {
   // ----------------------------------------------------------------- render
   const homeStyle = {
     opacity: Animated.multiply(
-      drawerProgress.interpolate({inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: 'clamp'}),
+      drawerProgress.interpolate({inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: 'clamp'}),
       panelProgress.interpolate({inputRange: [0, 0.75], outputRange: [1, 0], extrapolate: 'clamp'}),
     ),
     transform: [

@@ -17,7 +17,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import PullView from '../../specs/LancherPullViewNativeComponent';
 import {useCategoryMap} from '../bootstrap';
 import {native} from '../native';
-import {closeDrawer, drawerProgress, launch, openDrawer} from '../store/actions';
+import {closeDrawer, drawerProgress, launch} from '../store/actions';
 import {launcher, openOverlay, runtime, toast, updateSettings} from '../store/store';
 import {useTheme} from '../theme';
 import type {AppInfo, ColorFamily, Contact} from '../types';
@@ -39,6 +39,9 @@ const firstLetter = (s: string) => {
   const c = s.trim().charAt(0).toUpperCase();
   return /[A-Z]/.test(c) ? c : '#';
 };
+
+/** Rounded top of the drawer: seen while it moves, tucked above the screen once it is open. */
+const LID = 32;
 
 export function Drawer() {
   const t = useTheme();
@@ -172,21 +175,21 @@ export function Drawer() {
 
   // ------------------------------------------------------ swipe down to close
   // PullView (native) takes a downward swipe when nothing under the finger can scroll up: the
-  // list at its top, the search bar, the chips. The drawer follows the finger.
-  const pulling = useRef(false);
-  const onPull = (dy: number) => {
-    if (!pulling.current) {
-      pulling.current = true;
-      Keyboard.dismiss();
+  // list at its top, the search bar, the chips. A short pull is enough, the drawer glides shut.
+  const pullClose = () => {
+    if (runtime.get().drawerOpen) {
+      closeDrawer();
     }
-    drawerProgress.setValue(Math.max(0, Math.min(1, 1 - dy / (height * 0.75))));
+  };
+  const onPull = (dy: number) => {
+    if (dy > 28) {
+      pullClose();
+    }
   };
   const onPullEnd = (dy: number, vy: number) => {
-    pulling.current = false;
-    if (dy > height * 0.12 || (vy > 0.35 && dy > 8)) {
-      closeDrawer();
-    } else {
-      openDrawer();
+    // A quick flick that was over before it travelled far.
+    if (dy > 6 && vy > 0.3) {
+      pullClose();
     }
   };
 
@@ -251,8 +254,12 @@ export function Drawer() {
   );
 
   const drawerStyle = {
-    transform: [{translateY: drawerProgress.interpolate({inputRange: [0, 1], outputRange: [height * 0.75, 0]})}],
-    opacity: drawerProgress.interpolate({inputRange: [0, 0.25, 1], outputRange: [0, 1, 1]}),
+    // Rises and grows into place while the home screen fades out ahead of it.
+    transform: [
+      {translateY: drawerProgress.interpolate({inputRange: [0, 1], outputRange: [height * 0.4, 0]})},
+      {scale: drawerProgress.interpolate({inputRange: [0, 1], outputRange: [0.94, 1]})},
+    ],
+    opacity: drawerProgress.interpolate({inputRange: [0, 0.08, 0.7, 1], outputRange: [0, 0, 1, 1]}),
   };
 
   const visibleCats = categories.filter(c => (counts[c.id] ?? 0) > 0 || c.id === category);
@@ -260,7 +267,7 @@ export function Drawer() {
   return (
     <Animated.View
       pointerEvents={open ? 'auto' : 'none'}
-      style={[StyleSheet.absoluteFill, styles.drawer, {backgroundColor: t.drawerBg, paddingTop: insets.top + 8}, drawerStyle]}>
+      style={[StyleSheet.absoluteFill, styles.drawer, {backgroundColor: t.drawerBg, paddingTop: insets.top + 8 + LID}, drawerStyle]}>
       <PullView
         style={styles.pull}
         pullEnabled={open}
@@ -555,7 +562,7 @@ function LetterBar({letters, onPick}: {letters: {letter: string; row: number}[];
 }
 
 const styles = StyleSheet.create({
-  drawer: {borderTopLeftRadius: 0, borderTopRightRadius: 0},
+  drawer: {top: -LID, borderTopLeftRadius: LID, borderTopRightRadius: LID},
   pull: {flex: 1},
   flex: {flex: 1},
   searchRow: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, marginBottom: 6},

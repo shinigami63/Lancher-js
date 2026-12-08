@@ -31,7 +31,7 @@ Permissions · Problems
 
 ## App drawer
 
-- Swipe up from home to open it. **Close it** by swiping down (at the top of the list, or on
+- A short swipe up from home opens it. **Close it** with a short swipe down (at the top of the list, or on
   the search bar), with Back, or by pressing Home.
 - **Letter bar** on the right (A–Z sort): drag along it to jump to a letter.
 - **"Suggested for now"** at the top: apps you usually open at this time of day.
