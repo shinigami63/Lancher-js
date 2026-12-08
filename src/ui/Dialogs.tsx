@@ -209,27 +209,29 @@ export function IconEditor({appKey}: {appKey: string}) {
 export function HomeMenu() {
   const t = useTheme();
   const items: {glyph: string; label: string; onPress: () => void}[] = [
-    {glyph: '🖼', label: 'Wallpaper', onPress: () => {
+    {glyph: '🖼️', label: 'Wallpaper', onPress: () => {
       closeOverlay();
       native.openSystem('wallpaperPicker');
     }},
     {glyph: '🧩', label: 'Widgets', onPress: () => replaceOverlay({type: 'widgets'})},
-    {glyph: '▦', label: 'Widget panel', onPress: () => {
+    {glyph: '🪟', label: 'Widget panel', onPress: () => {
       closeOverlay();
       openPanel();
     }},
     {glyph: '🎨', label: 'Look', onPress: () => replaceOverlay({type: 'settings', page: 'appearance'})},
-    {glyph: '⌂', label: 'Home layout', onPress: () => replaceOverlay({type: 'settings', page: 'home'})},
-    {glyph: '◈', label: 'Categories', onPress: () => replaceOverlay({type: 'categories'})},
+    {glyph: '🏠', label: 'Home layout', onPress: () => replaceOverlay({type: 'settings', page: 'home'})},
+    {glyph: '🏷️', label: 'Categories', onPress: () => replaceOverlay({type: 'categories'})},
     {glyph: '👆', label: 'Gestures', onPress: () => replaceOverlay({type: 'settings', page: 'gestures'})},
-    {glyph: '⚙', label: 'Settings', onPress: () => replaceOverlay({type: 'settings'})},
+    {glyph: '⚙️', label: 'Settings', onPress: () => replaceOverlay({type: 'settings'})},
   ];
   return (
     <Sheet title="Home screen">
       <View style={styles.menuGrid}>
         {items.map(i => (
           <Pressable key={i.label} onPress={i.onPress} style={({pressed}) => [styles.menuItem, {backgroundColor: pressed ? t.chipActive : t.chip}]}>
-            <Txt size={24}>{i.glyph}</Txt>
+            <View style={styles.menuGlyph}>
+              <Txt size={24}>{i.glyph}</Txt>
+            </View>
             <Txt size={12} dim numberOfLines={2} style={styles.menuLabel}>
               {i.label}
             </Txt>
@@ -296,7 +298,8 @@ const styles = StyleSheet.create({
   mt: {marginTop: 14},
   menuGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
   menuItem: {width: '22.8%', aspectRatio: 0.92, borderRadius: 20, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center'},
-  menuLabel: {marginTop: 6, textAlign: 'center'},
+  menuGlyph: {height: 34, justifyContent: 'center'},
+  menuLabel: {marginTop: 4, textAlign: 'center'},
   welcomeText: {marginBottom: 4},
   tipLine: {marginBottom: 8},
 });
