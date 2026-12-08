@@ -4,7 +4,6 @@
  */
 import React, {memo, useEffect, useMemo, useRef, useState} from 'react';
 import {Animated, Easing, Keyboard, PanResponder, StyleSheet, Text, View, useWindowDimensions} from 'react-native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {native} from '../native';
 import {runtime} from '../store/store';
 import {useTheme} from '../theme';
@@ -12,7 +11,7 @@ import {useTheme} from '../theme';
 /** How far the letter under the finger moves out. */
 const REACH = 36;
 const BUBBLE = 62;
-const STRIP = 30;
+const STRIP = 36;
 /** How long the chosen letter stays highlighted after the finger lifts. */
 const LINGER = 1400;
 
@@ -81,6 +80,7 @@ function BubbleText() {
 
 export function AlphabetSlider({
   letters,
+  middle,
   visible,
   offsetTop,
   onStart,
@@ -88,6 +88,8 @@ export function AlphabetSlider({
   onEnd,
 }: {
   letters: string[];
+  /** Where on the screen the column of letters is centred. */
+  middle: number;
   visible: boolean;
   /** How far the drawer reaches above the screen. */
   offsetTop: number;
@@ -97,14 +99,12 @@ export function AlphabetSlider({
   onEnd: (position: number) => void;
 }) {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
   const {height} = useWindowDimensions();
   const keyboard = useKeyboardShown();
 
   const step = Math.min(18, (height * 0.55) / Math.max(1, letters.length));
   const column = step * letters.length;
-  // Mid-screen, within reach of a thumb and clear of the search bar.
-  const top = Math.round(Math.max(insets.top + 140, height * 0.5 - column / 2));
+  const top = Math.round(middle - column / 2);
 
   const y = useRef(new Animated.Value(0)).current;
   const presence = useRef(new Animated.Value(0)).current;
@@ -218,7 +218,7 @@ export function AlphabetSlider({
 }
 
 const styles = StyleSheet.create({
-  column: {position: 'absolute', right: 4, width: 18},
+  column: {position: 'absolute', right: 9, width: 18},
   letterBox: {alignItems: 'center', justifyContent: 'center'},
   letter: {fontSize: 11, fontWeight: '700', textAlign: 'center'},
   bubble: {

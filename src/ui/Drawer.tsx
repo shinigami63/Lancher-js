@@ -40,11 +40,13 @@ function chunk<T>(arr: T[], n: number): T[][] {
 
 /** Rounded top of the drawer: seen while it moves, tucked above the screen once it is open. */
 const LID = 32;
+/** Left and right margin of the app grid. */
+const SIDE = 24;
 
 export function Drawer() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const {width, height} = useWindowDimensions();
+  const {width, height, fontScale} = useWindowDimensions();
   const open = runtime.use(s => s.drawerOpen);
   const apps = runtime.use(s => s.apps);
   const showHidden = runtime.use(s => s.showHidden);
@@ -67,12 +69,16 @@ export function Drawer() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const listRef = useRef<FlatList<AppInfo[]>>(null);
+  const listBox = useRef<React.ComponentRef<typeof View>>(null);
+  const listTop = useRef(0);
+  // The line the A–Z letters, and the apps of the chosen letter, are centred on: mid-way under the chips.
+  const middle = (insets.top + 112 + height - insets.bottom) / 2;
 
   const cols = settings.drawerColumns;
   const iconSize = Math.round(settings.iconSize * (cols >= 5 ? 0.86 : 0.95));
-  // The A–Z slider takes a narrow strip on the right.
-  const cellW = (width - 20 - 18) / cols;
-  const rowH = iconSize + (settings.showLabels ? 44 : 22);
+  // The same margin on both sides keeps the grid centred; the A–Z letters sit in the right one.
+  const cellW = (width - SIDE * 2) / cols;
+  const rowH = iconSize + (settings.showLabels ? 18 + Math.ceil(16 * fontScale) : 14);
 
   useEffect(() => {
     if (searchFocus > 0) {
@@ -165,13 +171,15 @@ export function Drawer() {
   const letters = useMemo(() => lettersOf(visible.map(a => renames[a.key] ?? a.label)), [visible, renames]);
   const starts = useMemo(() => letterStarts(listed.map(a => renames[a.key] ?? a.label)), [listed, renames]);
 
-  // Between two letters the list sits between them too. Each letter lands a third of the way down,
-  // so the apps just before it stay in view.
-  const glide = useListGlide(listRef, (position, viewport) => {
-    const at = (i: number) => Math.max(0, ((starts[letters[i]] ?? 0) / cols) * rowH - viewport * 0.3);
-    const low = Math.floor(position);
-    const high = Math.ceil(position);
-    return at(low) + (at(high) - at(low)) * (position - low);
+  // The chosen letter's apps (up to three rows of them) come to rest centred on the same line as
+  // the letters, with the apps before and after around them.
+  const glide = useListGlide(listRef, position => {
+    const i = Math.round(position);
+    const first = starts[letters[i]] ?? 0;
+    const next = starts[letters[i + 1]] ?? listed.length;
+    const firstRow = Math.floor(first / cols);
+    const span = Math.min(3, Math.max(1, Math.floor((next - 1) / cols) - firstRow + 1));
+    return (firstRow + span / 2) * rowH - (middle - listTop.current);
   });
 
   useEffect(() => {
@@ -187,6 +195,9 @@ export function Drawer() {
     setColor(null);
     setColorMode(false);
     Keyboard.dismiss();
+    listBox.current?.measureInWindow((_x, y) => {
+      listTop.current = y;
+    });
     runtime.set({azView: true});
   };
 
@@ -422,7 +433,7 @@ export function Drawer() {
               </Pressable>
             ) : null}
             {results.length ? (
-              <View style={styles.resultGrid}>{results.map(a => renderIcon(a))}</View>
+              <View style={styles.resultGrid}>{results.map(a => renderIcon(a, (width - 40) / cols))}</View>
             ) : null}
             {contacts.length ? (
               <View style={styles.block}>
@@ -502,7 +513,7 @@ export function Drawer() {
                   <Txt size={13} faint style={styles.suggestTitle}>
                     Suggested for now
                   </Txt>
-                  <View style={styles.resultGrid}>{suggestions.map(a => renderIcon(a))}</View>
+                  <View style={styles.suggestGrid}>{suggestions.map(a => renderIcon(a))}</View>
                   <View style={[styles.divider, {backgroundColor: t.divider}]} />
                 </View>
               </ScrubCell>
@@ -512,13 +523,13 @@ export function Drawer() {
                 {color ? 'No apps in that colour here.' : category ? 'No apps in this category yet. Long-press an app > Categories to add one.' : 'Loading apps…'}
               </Txt>
             ) : null}
-            <View style={styles.listWrap}>
+            <View ref={listBox} collapsable={false} style={styles.listWrap}>
               <FlatList
                 ref={listRef}
                 data={rows}
                 keyExtractor={(r, i) => (r[0]?.key ?? '') + i}
                 renderItem={({item}) => (
-                  <View style={styles.gridRow}>
+                  <View style={[styles.gridRow, {height: rowH}]}>
                     {item.map(a => (
                       <ScrubCell key={a.key} letter={firstLetter(renames[a.key] ?? a.label)}>
                         {renderIcon(a)}
@@ -549,6 +560,7 @@ export function Drawer() {
       </PullView>
       <AlphabetSlider
         letters={letters}
+        middle={middle}
         visible={!searching && !showHidden}
         offsetTop={LID}
         onStart={startScrub}
@@ -563,7 +575,7 @@ export function Drawer() {
 function GlideRoom() {
   const on = runtime.use(s => s.azView);
   const {height} = useWindowDimensions();
-  return on ? <View style={{height: height * 0.42}} /> : null;
+  return on ? <View style={{height: height * 0.55}} /> : null;
 }
 
 const scrubState = (letter: string) => {
@@ -627,7 +639,8 @@ const styles = StyleSheet.create({
   suggestTitle: {marginLeft: 20, marginBottom: 2},
   divider: {height: StyleSheet.hairlineWidth, marginHorizontal: 20, marginTop: 6},
   listWrap: {flex: 1, marginTop: 6},
-  gridRow: {flexDirection: 'row', paddingLeft: 10},
+  gridRow: {flexDirection: 'row', paddingHorizontal: SIDE},
+  suggestGrid: {flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: SIDE},
   empty: {textAlign: 'center', marginTop: 40, paddingHorizontal: 30},
   results: {paddingHorizontal: 10, paddingBottom: 40, paddingTop: 6},
   resultGrid: {flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 10},
