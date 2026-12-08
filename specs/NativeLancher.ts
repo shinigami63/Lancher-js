@@ -53,6 +53,13 @@ export interface Spec extends TurboModule {
   exportBackup(fileName: string, json: string): Promise<string>;
   importBackup(): Promise<string>;
 
+  // ---- updates ----
+  getBuildInfo(): string;
+  canInstallUpdates(): boolean;
+  downloadUpdate(url: string, sha256: string): Promise<string>;
+  installUpdate(path: string): Promise<boolean>;
+  continueUpdate(): boolean;
+
   // ---- Claude bridge ----
   setBridgeConfig(enabled: boolean, token: string): void;
   bridgeRespond(requestId: string, json: string): void;

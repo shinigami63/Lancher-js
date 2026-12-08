@@ -6,7 +6,7 @@ favourites on the home screen, and the full icon grid in the swipe-up drawer.
 It's built to look good first: smooth animations, blurred glass panels and colours
 taken from your wallpaper.
 
-**Status:** every phase below is written and builds into an APK (version 0.1.0). Nothing has been
+**Status:** every phase below is written and builds into an APK (version 0.2.0). Nothing has been
 tried on a real phone yet, so each item is "built, needs testing". `[x]` means built.
 
 ---
@@ -28,6 +28,9 @@ tried on a real phone yet, so each item is "built, needs testing". `[x]` means b
 - [x] React Native project, TypeScript, lint, unit tests
 - [x] Registered as a HOME app (Android offers it when you press Home)
 - [x] GitHub Actions workflow that builds a signed APK on every push, with a "latest" release
+- [x] Set as default: asks Android for the Home role, with a fallback to Android's Home app settings
+- [x] Self-update: Settings › Updates checks the "latest" release, downloads the APK (checksum
+      checked) and installs it through Android's installer; automatic check every 6 hours
 - **Test:** install the APK, press Home, choose Lancher
 
 ## Phase 1: Core launcher

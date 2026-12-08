@@ -2,6 +2,7 @@ import {DeviceEventEmitter, EmitterSubscription} from 'react-native';
 import Native from '../specs/NativeLancher';
 import type {
   AppInfo,
+  BuildInfo,
   Contact,
   IconPackInfo,
   MaterialColors,
@@ -69,6 +70,14 @@ export const native = {
   exportBackup: (name: string, json: string) => Native.exportBackup(name, json),
   importBackup: () => Native.importBackup(),
 
+  getBuildInfo: (): BuildInfo =>
+    parse<BuildInfo>(Native.getBuildInfo(), {versionName: '', versionCode: 0, sha: '', installedAt: 0, updatedAt: 0}),
+  canInstallUpdates: () => Native.canInstallUpdates(),
+  downloadUpdate: async (url: string, sha256 = ''): Promise<{path: string; versionName: string; versionCode: number}> =>
+    parse(await Native.downloadUpdate(url, sha256), {path: '', versionName: '', versionCode: 0}),
+  installUpdate: (path: string) => Native.installUpdate(path),
+  continueUpdate: () => Native.continueUpdate(),
+
   setBridgeConfig: (enabled: boolean, token: string) => Native.setBridgeConfig(enabled, token),
   bridgeRespond: (id: string, json: string) => Native.bridgeRespond(id, json),
 };
@@ -80,7 +89,9 @@ export type NativeEvent =
   | 'launcherVisible'
   | 'wallpaperChanged'
   | 'systemChanged'
-  | 'bridgeCommand';
+  | 'bridgeCommand'
+  | 'updateProgress'
+  | 'updateStatus';
 
 export function onNative<T = Record<string, unknown>>(
   event: NativeEvent,

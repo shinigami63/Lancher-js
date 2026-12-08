@@ -30,6 +30,7 @@ import {
 import {createDefaultState} from './store/defaults';
 import {deepMerge, launcher, normalizeState, runtime, toast, updateSettings} from './store/store';
 import type {AppInfo, Category} from './types';
+import {checkForUpdate, installUpdate} from './updates';
 import {norm} from './utils/search';
 
 type Args = Record<string, any>;
@@ -110,6 +111,7 @@ function summary() {
     renames: s.renames,
     widgets: s.widgets.map(w => ({id: w.id, label: w.label, height: w.height})),
     appCount: apps.length,
+    version: runtime.get().build,
   };
 }
 
@@ -127,6 +129,7 @@ const HELP = {
   look: ['set_settings {patch:{...}} (any settings key, see get_state)', 'set_wallpaper {url|path, target?:"home"|"lock"|"both"}',
     'set_wallpaper_gradient {colors:["#hex",...], angle?, target?}', 'remove_widget {id}'],
   backup: ['export_layout', 'import_layout {state}'],
+  updates: ['check_update', 'install_update (Android may ask the user to confirm on screen)'],
   notes: 'App refs accept a name ("WhatsApp"), package (com.whatsapp) or key. Home index = row * columns + col.',
 };
 
@@ -140,7 +143,7 @@ export async function handleBridgeCommand(raw: string): Promise<Result> {
   }
   try {
     const out = await run(String(a.cmd ?? 'help'), a);
-    if (a.cmd && !['help', 'ping', 'get_state', 'list_apps', 'get_app', 'export_layout', 'list_icon_packs', 'list_widget_providers'].includes(a.cmd)) {
+    if (a.cmd && !['help', 'ping', 'get_state', 'list_apps', 'get_app', 'export_layout', 'list_icon_packs', 'list_widget_providers', 'check_update'].includes(a.cmd)) {
       toast(`Claude: ${String(a.cmd).replace(/_/g, ' ')}`);
     }
     return {ok: true, ...out};
@@ -394,6 +397,23 @@ async function run(cmd: string, a: Args): Promise<Record<string, unknown>> {
     case 'go_home':
       goHome();
       return {};
+    case 'check_update': {
+      const st = await checkForUpdate(true);
+      return {
+        installed: runtime.get().build,
+        status: st.phase,
+        ...('remote' in st && st.remote ? {latest: st.remote} : {}),
+        ...(st.phase === 'error' ? {message: st.message} : {}),
+      };
+    }
+    case 'install_update': {
+      const st = await checkForUpdate(true);
+      if (st.phase !== 'available') {
+        return {status: st.phase, ...(st.phase === 'error' ? {message: st.message} : {})};
+      }
+      installUpdate();
+      return {status: 'started', latest: st.remote};
+    }
     default:
       throw new BridgeError(`Unknown command "${cmd}". Send {"cmd":"help"} for the list.`);
   }

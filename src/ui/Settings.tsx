@@ -20,6 +20,7 @@ import {PALETTE} from '../utils/colors';
 import {SHORTCUT_HELP} from '../utils/search';
 import {geocode} from '../utils/weather';
 import {Button, Chip, Field, Row, Section, SegmentRow, Sheet, Stepper, ToggleRow, Txt} from './kit';
+import {UpdateBanner, UpdatesPage} from './Updates';
 
 const PAGES: {id: string; title: string; subtitle: string; glyph: string}[] = [
   {id: 'appearance', title: 'Appearance', subtitle: 'Theme, colours, icons, fonts, wallpaper', glyph: '🎨'},
@@ -30,6 +31,7 @@ const PAGES: {id: string; title: string; subtitle: string; glyph: string}[] = [
   {id: 'badges', title: 'Notification badges', subtitle: 'Dots or counts on icons', glyph: '●'},
   {id: 'claude', title: 'Claude bridge', subtitle: 'Let Claude arrange your launcher', glyph: '✳'},
   {id: 'backup', title: 'Backup & restore', subtitle: 'Save your layout to a file', glyph: '⇅'},
+  {id: 'updates', title: 'Updates', subtitle: 'Check for and install new builds', glyph: '⬆'},
   {id: 'about', title: 'About', subtitle: 'Version, home app, setup', glyph: 'ⓘ'},
 ];
 
@@ -69,6 +71,7 @@ export function SettingsScreen({page: initial}: {page?: string}) {
       {page === 'badges' ? <Badges /> : null}
       {page === 'claude' ? <Claude /> : null}
       {page === 'backup' ? <Backup /> : null}
+      {page === 'updates' ? <UpdatesPage /> : null}
       {page === 'about' ? <About /> : null}
     </Sheet>
   );
@@ -86,8 +89,15 @@ function Main({go}: {go: (p: string) => void}) {
             Set it as the default so the Home button opens it.
           </Txt>
           <Button title="Set as home app" onPress={() => native.openSystem('homeSettings')} style={styles.mt} />
+          <Button
+            kind="ghost"
+            title="Open Android's Home app settings"
+            onPress={() => native.openSystem('homeSettingsPage')}
+            style={styles.mtSmall}
+          />
         </View>
       ) : null}
+      <UpdateBanner onPress={() => go('updates')} />
       <Section>
         {PAGES.map(p => (
           <Row
@@ -629,13 +639,24 @@ function Backup() {
 
 function About() {
   const system = runtime.use(s => s.system);
+  const build = runtime.use(s => s.build);
   return (
     <>
       <Section>
-        <Row title="Lancher" subtitle="Version 0.1.0 · your own launcher" />
+        <Row
+          title="Lancher"
+          subtitle={`Version ${build.versionName} · build ${build.versionCode}${build.sha ? ` · ${build.sha}` : ''}`}
+          onPress={() => openOverlay({type: 'settings', page: 'updates'})}
+        />
         <Row
           title={system.defaultLauncher ? '✓ Default home app' : 'Set as default home app'}
+          subtitle={system.defaultLauncher ? 'The Home button opens Lancher' : 'So the Home button opens Lancher'}
           onPress={() => native.openSystem('homeSettings')}
+        />
+        <Row
+          title="Home app settings"
+          subtitle="Android's page for choosing the home app, if the prompt does not appear"
+          onPress={() => native.openSystem('homeSettingsPage')}
         />
         <Row title="Lancher app info & permissions" onPress={() => native.openSystem('lancherInfo')} />
         <Row title="Show the welcome tips again" onPress={() => openOverlay({type: 'welcome'})} />

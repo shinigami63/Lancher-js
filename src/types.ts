@@ -117,6 +117,15 @@ export interface Settings {
   searchContacts: boolean;
   webEngine: 'google' | 'duckduckgo' | 'bing' | 'brave';
   bridge: {enabled: boolean; token: string};
+  updates: {
+    /** Look for a new build on GitHub at start and every few hours. */
+    autoCheck: boolean;
+    lastCheck: number;
+    /** Build number already announced with a toast, so it is not repeated. */
+    notified: number;
+    /** Build number that last ran, to say "Updated" once after an update. */
+    lastRunBuild: number;
+  };
   onboarded: boolean;
 }
 
@@ -195,8 +204,40 @@ export interface WidgetProvider {
   preview?: string;
 }
 
+export interface BuildInfo {
+  versionName: string;
+  /** Build number: the GitHub Actions run that made this APK (1 for local builds). */
+  versionCode: number;
+  sha: string;
+  installedAt: number;
+  updatedAt: number;
+}
+
+/** What the GitHub release says about the newest build (version.json). */
+export interface RemoteVersion {
+  versionCode: number;
+  versionName: string;
+  sha: string;
+  date: string;
+  notes: string;
+  apk: string;
+  size: number;
+  sha256: string;
+}
+
 export interface IconPackInfo {
   pkg: string;
   label: string;
   icon?: string;
 }
+
+export type UpdateState =
+  | {phase: 'idle'}
+  | {phase: 'checking'}
+  | {phase: 'current'; checkedAt: number}
+  | {phase: 'available'; remote: RemoteVersion}
+  | {phase: 'permission'; remote: RemoteVersion}
+  | {phase: 'downloading'; remote: RemoteVersion; done: number; total: number}
+  | {phase: 'installing'; remote: RemoteVersion}
+  | {phase: 'confirm'; remote: RemoteVersion}
+  | {phase: 'error'; message: string; remote?: RemoteVersion};

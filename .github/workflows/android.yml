@@ -41,36 +41,75 @@ jobs:
           npx tsc --noEmit
           npx jest
 
+      # The run number is the build number (versionCode): it only goes up, so every published
+      # APK can replace the one before it, and the in-app updater can tell which is newer.
       - name: Build release APK
         working-directory: android
+        env:
+          LANCHER_BUILD: ${{ github.run_number }}
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Name the APK
+      - name: Prepare the APK and version.json
         id: apk
+        env:
+          BUILD: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
         run: |
-          VERSION=$(node -p "require('./package.json').version")
-          SHORT=${GITHUB_SHA::7}
-          NAME="Lancher-${VERSION}-${SHORT}.apk"
-          cp android/app/build/outputs/apk/release/app-release.apk "$NAME"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "short=$SHORT" >> "$GITHUB_OUTPUT"
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/Lancher.apk
+          git log -1 --pretty=%B > out/notes.txt
+          node - <<'JS'
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const apk = fs.readFileSync('out/Lancher.apk');
+          const info = {
+            versionCode: Number(process.env.BUILD),
+            versionName: require('./package.json').version,
+            sha: process.env.GITHUB_SHA.slice(0, 7),
+            date: new Date().toISOString(),
+            notes: fs.readFileSync('out/notes.txt', 'utf8')
+              .split('\n')
+              .filter(l => !/^(co-authored-by|claude-session|signed-off-by):/i.test(l.trim()))
+              .join('\n')
+              .trim(),
+            apk: `https://github.com/${process.env.REPO}/releases/download/latest/Lancher.apk`,
+            size: apk.length,
+            sha256: crypto.createHash('sha256').update(apk).digest('hex'),
+          };
+          fs.writeFileSync('out/version.json', JSON.stringify(info, null, 2));
+          fs.writeFileSync('out/notes.txt', info.notes + '\n');
+          console.log(info);
+          JS
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.apk.outputs.name }}
-          path: ${{ steps.apk.outputs.name }}
+          name: Lancher-build-${{ github.run_number }}
+          path: |
+            out/Lancher.apk
+            out/version.json
 
-      # A rolling "latest" pre-release, so the newest APK is always one tap away on the phone.
+      # A rolling "latest" release: the newest APK is always one tap away on the phone, and
+      # Lancher's updater reads version.json from it.
       - name: Publish the "latest" release
         if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
         env:
           GH_TOKEN: ${{ github.token }}
-          APK: ${{ steps.apk.outputs.name }}
+          BUILD: ${{ github.run_number }}
         run: |
+          {
+            echo "Build $BUILD from ${{ steps.apk.outputs.short }}."
+            echo
+            echo "Install: download **Lancher.apk** on your phone and open it. Lancher also updates itself:"
+            echo "Settings › Updates."
+            echo
+            echo "### Changes"
+            cat out/notes.txt
+          } > out/release.md
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest "$APK" \
-            --prerelease \
+          gh release create latest out/Lancher.apk out/version.json \
+            --latest \
             --target "$GITHUB_SHA" \
-            --title "Lancher ${{ steps.apk.outputs.version }} (${{ steps.apk.outputs.short }})" \
-            --notes "Newest build from ${{ steps.apk.outputs.short }}. Download the .apk on your phone and open it to install or update."
+            --title "Lancher ${{ steps.apk.outputs.version }} · build $BUILD" \
+            --notes-file out/release.md

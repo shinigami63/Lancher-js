@@ -62,7 +62,7 @@ Commands that change something show a short "Claude: …" note on the phone.
 |---|---|---|
 | `help` | | every command, grouped |
 | `ping` | | `{"pong":true}` |
-| `get_state` | | settings, home cells, dock, folders, categories, hidden apps, renames, widgets |
+| `get_state` | | settings, home cells, dock, folders, categories, hidden apps, renames, widgets, and `version` (`versionName`, `versionCode`, `sha`) |
 | `list_apps` | `filter?`, `category?`, `color?` | name, package, key, icon colours, categories |
 | `get_app` | `app` | everything Lancher knows about one app |
 | `list_icon_packs` | | installed icon packs (use the `pkg` with `set_settings`) |
@@ -161,6 +161,13 @@ The bridge's own settings (on/off, token) cannot be changed through the bridge.
 | `export_layout` | returns `state`, the whole layout without the token or usage history |
 | `import_layout` | `state` from `export_layout` |
 
+### Updates
+
+| Command | Arguments | Does |
+|---|---|---|
+| `check_update` | | asks GitHub for the newest build. Returns `installed` (this build), `status`: `available`, `current` or `error`, plus `latest` (the build on GitHub) when there is one and `message` on error |
+| `install_update` | | if a newer build exists, downloads it and opens Android's installer; otherwise returns `status` as above. The user still taps **Update** on the phone; the first time they also allow Lancher to install apps |
+
 ## Examples
 
 ```jsonc
@@ -194,3 +201,5 @@ The bridge's own settings (on/off, token) cannot be changed through the bridge.
   change.
 - Put a folder's apps in one call: `create_folder` with all of them.
 - Lancher never uninstalls apps, and nothing here can.
+- `install_update` needs the user at the phone to confirm Android's install screen. Lancher
+  restarts after the update, so the next command may time out once.

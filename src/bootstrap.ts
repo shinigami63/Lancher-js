@@ -5,6 +5,7 @@ import {native, onNative} from './native';
 import {autoFillDock, closeDrawer, goHome} from './store/actions';
 import {closeOverlay, launcher, openOverlay, runtime} from './store/store';
 import {buildCategoryMap} from './utils/categorize';
+import {listenForUpdates, maybeAutoCheck, startupUpdateCheck} from './updates';
 import {fetchWeather} from './utils/weather';
 
 let loading: Promise<void> | null = null;
@@ -123,9 +124,12 @@ export function useBootstrap() {
         native.bridgeRespond(e.id, JSON.stringify(result));
       }),
     ];
+    const stopUpdates = listenForUpdates();
+    const firstCheck = setTimeout(startupUpdateCheck, 5000);
     const timer = setInterval(() => {
       refreshSystem();
       refreshWeather();
+      maybeAutoCheck();
     }, 60000);
     const appState = AppState.addEventListener('change', st => {
       if (st === 'active') {
@@ -143,6 +147,8 @@ export function useBootstrap() {
     });
     return () => {
       subs.forEach(s => s.remove());
+      stopUpdates();
+      clearTimeout(firstCheck);
       clearInterval(timer);
       appState.remove();
       back.remove();

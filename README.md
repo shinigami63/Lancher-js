@@ -19,11 +19,15 @@ See [PLAN.md](PLAN.md) for the full feature list and status.
 
 ## Install
 
-1. On your phone, open the **Releases** page of this repo and download the `.apk` from the
+1. On your phone, open the **Releases** page of this repo and download `Lancher.apk` from the
    **latest** release (it is rebuilt on every push).
 2. Open it and allow installing from your browser or file manager.
-3. Press Home and pick **Lancher**, then **Always**. Or open Lancher's Settings and tap
-   *Set as home app* at the top.
+3. Set it as your home app, in any of these ways:
+   - Open Lancher's Settings and tap **Set as home app** at the top. Android asks "Set Lancher
+     as your default home app?"; tap **Set as default**.
+   - Or press Home and pick **Lancher**, then **Always**.
+   - Or, if neither asks you: Android Settings › Apps › Default apps › **Home app** › Lancher.
+     Lancher's Settings has an *Open Android's Home app settings* button that goes straight there.
 
 Optional, from Lancher's settings:
 
@@ -32,6 +36,25 @@ Optional, from Lancher's settings:
 - **Badges:** allow notification access.
 - **Contacts in search:** allow contacts.
 - **Claude bridge:** see below.
+
+## Updates
+
+Lancher updates itself from this repo's **latest** release.
+
+- Settings › **Updates** shows your version and build number. Tap **Check for updates**; if
+  GitHub has a newer build, tap **Download and install**.
+- The first time, Android asks to allow Lancher to install apps ("Allow from this source"). Turn
+  it on and come back: the update carries on by itself. Then tap **Update** in Android's install
+  screen. Later updates may install without that screen (Android 12 and newer).
+- Lancher also checks by itself when it starts and every 6 hours (switch this off in
+  Settings › Updates). It never installs without you tapping.
+- The download is checked against the SHA-256 checksum in `version.json` before it is installed,
+  and Android only accepts an update signed with the same key as the installed app.
+
+How it works: every push builds an APK whose build number is the GitHub Actions run number. The
+workflow publishes it as `Lancher.apk` in the `latest` release, next to `version.json`
+(`versionCode`, `versionName`, `sha`, `notes`, `apk`, `size`, `sha256`). Lancher reads
+`version.json` and compares `versionCode` with its own.
 
 ## Claude bridge
 
@@ -59,14 +82,19 @@ cd android && ./gradlew assembleRelease
 GitHub Actions does the same on every push (`.github/workflows/android.yml`). The APK is
 signed with the debug key in the repo, so updates install over each other.
 
+A local build has build number 1 unless you set `LANCHER_BUILD`. Android refuses to install a
+lower build over a higher one, so to install a hand-made build over a GitHub one, build with
+`LANCHER_BUILD=<a higher number> ./gradlew assembleRelease`.
+
 ## Layout
 
 | Path | What |
 |---|---|
 | `src/` | The launcher UI and logic (TypeScript) |
 | `src/bridge.ts` | Claude bridge commands |
+| `src/updates.ts` | Self-update from the GitHub release |
 | `src/store/` | State: layout, settings, categories |
 | `src/utils/` | Search, calculator, categories, colours, weather |
 | `specs/` | Native module and widget view interfaces (codegen) |
-| `android/app/src/main/java/com/lancher/` | Kotlin: apps and icons, wallpaper, widgets, badges, gestures, bridge |
+| `android/app/src/main/java/com/lancher/` | Kotlin: apps and icons, wallpaper, widgets, badges, gestures, bridge, updater |
 | `tools/lancher.sh` | Send a bridge command from the phone shell |

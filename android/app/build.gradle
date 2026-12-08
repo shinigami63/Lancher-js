@@ -72,6 +72,11 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+/** Version: the name comes from package.json; the build number and commit come from CI. */
+def lancherVersion = new groovy.json.JsonSlurper().parse(file("../../package.json")).version
+def lancherBuild = (System.getenv("LANCHER_BUILD") ?: "1").toInteger()
+def lancherSha = (System.getenv("GITHUB_SHA") ?: "local").take(7)
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -82,8 +87,11 @@ android {
         applicationId "com.lancher"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.1.0"
+        // CI sets LANCHER_BUILD to the GitHub run number, so every published build has a higher
+        // versionCode than the last and the in-app updater can tell them apart.
+        versionCode lancherBuild
+        versionName lancherVersion
+        manifestPlaceholders["lancherSha"] = "g" + lancherSha
     }
     signingConfigs {
         debug {

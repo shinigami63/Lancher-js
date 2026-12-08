@@ -95,7 +95,7 @@ const folderId = () => Object.keys(launcher.get().folders)[0];
 
 const overlays: [string, () => Overlay][] = [
   ['settings', () => ({type: 'settings'})],
-  ...['appearance', 'home', 'drawer', 'gestures', 'search', 'badges', 'claude', 'backup', 'about'].map(
+  ...['appearance', 'home', 'drawer', 'gestures', 'search', 'badges', 'claude', 'backup', 'updates', 'about'].map(
     p => [`settings/${p}`, () => ({type: 'settings', page: p})] as [string, () => Overlay],
   ),
   ['categories', () => ({type: 'categories'})],
@@ -164,4 +164,49 @@ it('runs a search with maths, colour and category words', async () => {
     });
     expect(text()).toContain(want);
   }
+});
+
+describe('the updates page renders in every state', () => {
+  const remote = {
+    versionCode: 9,
+    versionName: '0.2.0',
+    sha: 'abc1234',
+    date: '2026-12-08T08:00:00Z',
+    notes: 'Faster drawer\n- New icon',
+    apk: 'https://github.com/shinigami63/Lancher-js/releases/download/latest/Lancher.apk',
+    size: 19_000_000,
+    sha256: '',
+  };
+  const states: [string, string][] = [
+    ['idle', 'Check for updates'],
+    ['checking', 'Checking GitHub'],
+    ['current', 'newest build'],
+    ['available', 'Download and install'],
+    ['permission', 'Allow from'],
+    ['downloading', 'MB of'],
+    ['installing', 'installer'],
+    ['confirm', 'install screen'],
+    ['error', 'Try again'],
+  ];
+  it.each(states)('%s', async (phase, want) => {
+    const u = {phase, remote, done: 5_000_000, total: 19_000_000, checkedAt: Date.now(), message: 'Oops'};
+    await ReactTestRenderer.act(async () => {
+      closeAllOverlays();
+      runtime.set({update: u as never});
+      openOverlay({type: 'settings', page: 'updates'});
+      await flush();
+    });
+    expect(text()).toContain(want);
+  });
+
+  it('shows the update banner on the main settings page', async () => {
+    await ReactTestRenderer.act(async () => {
+      closeAllOverlays();
+      runtime.set({update: {phase: 'available', remote}});
+      openOverlay({type: 'settings'});
+      await flush();
+    });
+    expect(text()).toContain('Update ready: build ","9');
+    expect(text()).toContain('Tap to install');
+  });
 });

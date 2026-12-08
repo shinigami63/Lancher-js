@@ -37,6 +37,7 @@ export const defaultSettings: Settings = {
   searchContacts: false,
   webEngine: 'google',
   bridge: {enabled: false, token: ''},
+  updates: {autoCheck: true, lastCheck: 0, notified: 0, lastRunBuild: 0},
   onboarded: false,
 };
 

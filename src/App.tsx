@@ -2,7 +2,7 @@ import React, {useEffect, useRef} from 'react';
 import {Animated, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useBootstrap} from './bootstrap';
-import {runtime} from './store/store';
+import {overlayKey, runtime} from './store/store';
 import type {Overlay} from './store/store';
 import {useTheme} from './theme';
 import {AppMenu} from './ui/AppMenu';
@@ -54,8 +54,8 @@ function Overlays() {
   const overlays = runtime.use(s => s.overlays);
   return (
     <>
-      {overlays.map((o, i) => (
-        <View key={`${i}-${o.type}`} style={StyleSheet.absoluteFill}>
+      {overlays.map(o => (
+        <View key={overlayKey(o)} style={StyleSheet.absoluteFill}>
           {renderOverlay(o)}
         </View>
       ))}

@@ -1,10 +1,12 @@
 import {native} from '../native';
 import type {
   AppInfo,
+  BuildInfo,
   LauncherState,
   MaterialColors,
   Settings,
   SystemInfo,
+  UpdateState,
 } from '../types';
 import {createStore} from './createStore';
 import {createDefaultState, defaultSettings, STATE_VERSION} from './defaults';
@@ -144,6 +146,8 @@ export interface Runtime {
   weather: {temp: number; code: number; isDay: boolean; min?: number; max?: number; at: number} | null;
   showHidden: boolean;
   wallpaperEpoch: number;
+  build: BuildInfo;
+  update: UpdateState;
 }
 
 export const runtime = createStore<Runtime>({
@@ -160,10 +164,29 @@ export const runtime = createStore<Runtime>({
   weather: null,
   showHidden: false,
   wallpaperEpoch: 0,
+  build: native.getBuildInfo(),
+  update: {phase: 'idle'},
 });
 
+/** A unique React key per opened overlay, so a new panel never reuses the state of an old one. */
+const overlayKeys = new WeakMap<Overlay, number>();
+let overlaySeq = 0;
+function keyed(o: Overlay): Overlay {
+  const copy = {...o};
+  overlayKeys.set(copy, ++overlaySeq);
+  return copy;
+}
+export function overlayKey(o: Overlay): number {
+  let k = overlayKeys.get(o);
+  if (k === undefined) {
+    k = ++overlaySeq;
+    overlayKeys.set(o, k);
+  }
+  return k;
+}
+
 export function openOverlay(o: Overlay) {
-  runtime.set(s => ({overlays: [...s.overlays, o]}));
+  runtime.set(s => ({overlays: [...s.overlays, keyed(o)]}));
 }
 
 export function closeOverlay() {
@@ -171,7 +194,7 @@ export function closeOverlay() {
 }
 
 export function replaceOverlay(o: Overlay) {
-  runtime.set(s => ({overlays: [...s.overlays.slice(0, -1), o]}));
+  runtime.set(s => ({overlays: [...s.overlays.slice(0, -1), keyed(o)]}));
 }
 
 export function closeAllOverlays() {

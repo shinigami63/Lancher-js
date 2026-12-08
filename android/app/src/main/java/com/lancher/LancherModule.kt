@@ -296,16 +296,31 @@ class LancherModule(private val ctx: ReactApplicationContext) :
     val intent: Intent = when (kind) {
       "wallpaperPicker" -> Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")
       "homeSettings" -> {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !isDefaultLauncher()) {
           val rm = ctx.getSystemService(RoleManager::class.java)
-          if (rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
+          if (rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
+            val asked = System.currentTimeMillis()
             if (forResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME)) { _, _ ->
                   LancherEvents.emit("systemChanged")
+                  // Some phones answer "no" at once without asking (after earlier refusals, or
+                  // on skins that skip the dialog). Then go to the Home app settings page.
+                  if (!isDefaultLauncher() && System.currentTimeMillis() - asked < 1500) {
+                    openHomeSettingsPage()
+                  }
                 }) return
           }
         }
-        Intent(Settings.ACTION_HOME_SETTINGS)
+        openHomeSettingsPage()
+        return
       }
+      "homeSettingsPage" -> {
+        openHomeSettingsPage()
+        return
+      }
+      "installSources" ->
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+              Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
+          else Intent(Settings.ACTION_SECURITY_SETTINGS)
       "accessibility" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
       "notificationAccess" -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
       "alarms" -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
@@ -338,6 +353,56 @@ class LancherModule(private val ctx: ReactApplicationContext) :
       else -> return
     }
     if (!startActivitySafe(intent)) startActivitySafe(Intent(Settings.ACTION_SETTINGS))
+  }
+
+  /** The system page where the home app is picked; its name and place differ between phones. */
+  private fun openHomeSettingsPage() {
+    val tries = listOf(
+        Intent(Settings.ACTION_HOME_SETTINGS),
+        Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+        Intent(Settings.ACTION_SETTINGS))
+    for (i in tries) if (startActivitySafe(i)) return
+  }
+
+  // ------------------------------------------------------------- updates
+
+  override fun getBuildInfo(): String = Updater.buildInfo(ctx).toString()
+
+  override fun canInstallUpdates(): Boolean = Updater.canInstall(ctx)
+
+  override fun downloadUpdate(url: String, sha256: String, promise: Promise) {
+    Thread {
+      try {
+        val (_, info) = Updater.download(ctx, url, sha256) { done, total ->
+          LancherEvents.emit(
+              "updateProgress", JSONObject().put("done", done).put("total", total).toString())
+        }
+        promise.resolve(info.toString())
+      } catch (e: Exception) {
+        promise.reject("E_UPDATE", e.message ?: e.toString(), e)
+      }
+    }.apply { name = "lancher-update" }.start()
+  }
+
+  override fun installUpdate(path: String, promise: Promise) = bg(promise) {
+    val file = File(path)
+    val dir = File(ctx.cacheDir, "update").canonicalFile
+    if (!file.exists() || file.canonicalFile.parentFile != dir) {
+      throw IllegalArgumentException("Download the update first")
+    }
+    Updater.install(ctx, file)
+    true
+  }
+
+  override fun continueUpdate(): Boolean {
+    val confirm = Updater.pendingConfirm ?: return false
+    val activity = ctx.currentActivity
+    return try {
+      if (activity != null) activity.startActivity(confirm) else ctx.startActivity(confirm)
+      true
+    } catch (_: Exception) {
+      false
+    }
   }
 
   override fun isDefaultLauncher(): Boolean {
