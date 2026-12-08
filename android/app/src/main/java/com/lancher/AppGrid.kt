@@ -604,6 +604,11 @@ class AppGridView(context: Context) : FrameLayout(context) {
       holder.cell.bind(app, badges[app.pkg] ?: 0)
       dress(holder.cell, false)
     }
+
+    /** A cell kept aside while a letter was held comes back without being bound again. */
+    override fun onViewAttachedToWindow(holder: CellHolder) {
+      dress(holder.cell, false)
+    }
   }
 
   companion object {
