@@ -9,6 +9,7 @@ import type {
   SystemInfo,
   UpdateState,
 } from '../types';
+import type {Weather} from '../utils/weather';
 import {createStore} from './createStore';
 import {createDefaultState, defaultSettings, STATE_VERSION} from './defaults';
 import {refreshNowPlaying} from '../widgetTemplates/nowPlaying';
@@ -155,6 +156,7 @@ export type Overlay =
   | {type: 'widgets'}
   | {type: 'widgetPicker'; target?: 'panel'}
   | {type: 'homeMenu'}
+  | {type: 'weather'}
   | {type: 'welcome'};
 
 export interface Runtime {
@@ -178,7 +180,7 @@ export interface Runtime {
   searchFocus: number;
   homeEpoch: number;
   toast: {text: string; id: number} | null;
-  weather: {temp: number; code: number; isDay: boolean; min?: number; max?: number; at: number} | null;
+  weather: Weather | null;
   showHidden: boolean;
   wallpaperEpoch: number;
   build: BuildInfo;

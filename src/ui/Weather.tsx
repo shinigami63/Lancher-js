@@ -1,0 +1,186 @@
+import React, {useState} from 'react';
+import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import {refreshWeather} from '../bootstrap';
+import {native} from '../native';
+import {launcher, runtime} from '../store/store';
+import {useTheme} from '../theme';
+import {amount, describeWeather, hourLabel, hoursFor, rainSummary} from '../utils/weather';
+import {Sheet, Txt} from './kit';
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const BAR = 34;
+
+function dayName(date: string, index: number): string {
+  if (index === 0) {
+    return 'Today';
+  }
+  const [y, m, d] = date.split('-').map(Number);
+  return DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+}
+
+/** The forecast behind the weather on the home screen: hour by hour, and the week. */
+export function WeatherPanel() {
+  const t = useTheme();
+  const st = launcher.use(s => s.settings);
+  const w = runtime.use(s => s.weather);
+  const [picked, setPicked] = useState(0);
+  const day = w?.days[picked] ? picked : 0;
+  const info = w?.days[day];
+
+  const refresh = (
+    <Pressable
+      hitSlop={14}
+      accessibilityLabel="Refresh the forecast"
+      onPress={() => {
+        native.haptic('tick');
+        refreshWeather(true);
+      }}>
+      <Txt size={20} dim>
+        ↻
+      </Txt>
+    </Pressable>
+  );
+
+  if (!w || !info) {
+    return (
+      <Sheet title={st.weather.city} right={refresh} swipeDown>
+        <Txt dim style={styles.empty}>
+          No forecast yet. Check your connection.
+        </Txt>
+      </Sheet>
+    );
+  }
+
+  const today = day === 0;
+  const look = today ? describeWeather(w.code, w.isDay) : describeWeather(info.code, true);
+  const hours = hoursFor(w, day);
+  const speed = w.unit === 'f' ? 'mph' : 'km/h';
+  const stats = [
+    {label: 'Rain chance', value: `${info.chance}%`},
+    {label: today ? 'Rain today' : 'Rain total', value: amount(info.rain, w.unit)},
+    {label: 'Wind up to', value: `${info.wind} ${speed}`},
+    {label: 'UV index', value: String(info.uv)},
+    {label: 'Sunrise', value: clock(info.sunrise, st.clock24h)},
+    {label: 'Sunset', value: clock(info.sunset, st.clock24h)},
+  ];
+
+  return (
+    <Sheet title={st.weather.city} right={refresh} swipeDown>
+      <View style={styles.now}>
+        <Txt size={54} weight="light" style={styles.bigTemp}>
+          {today ? w.temp : info.max}°
+        </Txt>
+        <View style={styles.nowText}>
+          <Txt size={17} weight="strong">
+            {look.icon} {look.text}
+          </Txt>
+          <Txt size={13.5} dim>
+            {today ? `Feels like ${w.feels}° · Humidity ${w.humidity}%` : dayName(info.date, day)}
+          </Txt>
+          <Txt size={13.5} dim>
+            High {info.max}° · Low {info.min}°
+          </Txt>
+        </View>
+      </View>
+
+      <View style={[styles.card, styles.rain, {backgroundColor: t.chip}]}>
+        <Txt size={14.5}>💧 {rainSummary(hours, w.unit, st.clock24h)}</Txt>
+      </View>
+
+      <View style={[styles.card, {backgroundColor: t.chip}]}>
+        <ScrollView key={day} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hours}>
+          {hours.map((h, i) => (
+            <View key={h.time} style={styles.hour}>
+              <Txt size={12.5} dim>
+                {today && i === 0 ? 'Now' : hourLabel(h.time, st.clock24h)}
+              </Txt>
+              <Txt size={19} style={styles.hourIcon}>
+                {describeWeather(h.code, h.isDay).icon}
+              </Txt>
+              <Txt size={15} weight="strong">
+                {h.temp}°
+              </Txt>
+              <View style={[styles.track, {backgroundColor: t.field}]}>
+                <View style={[styles.fill, {height: (BAR * h.chance) / 100, backgroundColor: t.accent}]} />
+              </View>
+              <Txt size={12} color={h.chance >= 50 ? t.text : t.textDim}>
+                {h.chance}%
+              </Txt>
+              <Txt size={11} faint>
+                {h.rain > 0 ? amount(h.rain, w.unit) : ' '}
+              </Txt>
+            </View>
+          ))}
+        </ScrollView>
+      </View>
+
+      <View style={[styles.card, styles.stats, {backgroundColor: t.chip}]}>
+        {stats.map(s => (
+          <View key={s.label} style={styles.stat}>
+            <Txt size={12} dim>
+              {s.label}
+            </Txt>
+            <Txt size={15.5} weight="strong">
+              {s.value}
+            </Txt>
+          </View>
+        ))}
+      </View>
+
+      <View style={[styles.card, {backgroundColor: t.chip}]}>
+        {w.days.map((d, i) => (
+          <Pressable
+            key={d.date}
+            onPress={() => {
+              native.haptic('tick');
+              setPicked(i);
+            }}
+            style={[styles.day, i === day && {backgroundColor: t.chipActive}]}>
+            <Txt size={14.5} style={styles.dayName}>
+              {dayName(d.date, i)}
+            </Txt>
+            <Txt size={17} style={styles.dayIcon}>
+              {describeWeather(d.code, true).icon}
+            </Txt>
+            <Txt size={13} dim style={styles.dayChance}>
+              {d.chance >= 20 ? `${d.chance}%` : ''}
+            </Txt>
+            <Txt size={14.5} dim>
+              {d.min}°
+            </Txt>
+            <Txt size={14.5} weight="strong" style={styles.dayMax}>
+              {d.max}°
+            </Txt>
+          </Pressable>
+        ))}
+      </View>
+    </Sheet>
+  );
+}
+
+function clock(time: string, clock24h: boolean): string {
+  const h = Number(time.slice(11, 13));
+  const m = time.slice(14, 16);
+  return clock24h ? `${time.slice(11, 13)}:${m}` : `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+const styles = StyleSheet.create({
+  empty: {textAlign: 'center', paddingVertical: 24},
+  now: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6},
+  bigTemp: {minWidth: 108, includeFontPadding: false},
+  nowText: {flex: 1, gap: 2, paddingLeft: 8},
+  card: {borderRadius: 20, overflow: 'hidden', marginTop: 12},
+  rain: {paddingHorizontal: 16, paddingVertical: 12},
+  hours: {paddingHorizontal: 6, paddingVertical: 12},
+  hour: {width: 58, alignItems: 'center', gap: 4},
+  hourIcon: {includeFontPadding: false},
+  track: {width: 8, height: BAR, borderRadius: 4, justifyContent: 'flex-end', overflow: 'hidden'},
+  fill: {width: 8, borderRadius: 4},
+  stats: {flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 4},
+  stat: {width: '33.33%', alignItems: 'center', paddingVertical: 9, gap: 2},
+  day: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 11},
+  dayName: {flex: 1},
+  dayIcon: {width: 34, textAlign: 'center'},
+  dayChance: {width: 48, textAlign: 'right', marginRight: 14},
+  dayMax: {width: 40, textAlign: 'right'},
+});

@@ -268,3 +268,29 @@ describe('the updates page renders in every state', () => {
     expect(text()).toContain('Tap to install');
   });
 });
+
+it('opens the forecast panel, with and without a forecast', () => {
+  ReactTestRenderer.act(() => {
+    closeAllOverlays();
+    openOverlay({type: 'weather'});
+  });
+  expect(text()).toContain('No forecast yet');
+  const day = {date: '2026-12-08', code: 61, max: 18, min: 12, rain: 3, chance: 80, wind: 24, uv: 2, sunrise: '2026-12-08T06:30', sunset: '2026-12-08T16:29'};
+  ReactTestRenderer.act(() => {
+    runtime.set({
+      weather: {
+        temp: 15, code: 61, isDay: true, max: 18, min: 12, feels: 13, humidity: 60, time: '2026-12-08T12:30',
+        hours: [{time: '2026-12-08T12:00', temp: 15, code: 61, isDay: true, chance: 80, rain: 1.2}],
+        days: [day],
+        unit: 'c',
+        at: Date.now(),
+      },
+    });
+  });
+  expect(text()).toContain('Sunrise');
+  expect(text()).toContain('about 1.2 mm');
+  ReactTestRenderer.act(() => {
+    closeAllOverlays();
+    runtime.set({weather: null});
+  });
+});

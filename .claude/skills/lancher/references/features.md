@@ -13,6 +13,10 @@ Permissions · Problems
 
 - **Clock** (big, stacked, minimal, analog or none; long-press it to change the style),
   greeting, date, weather, battery and next alarm. Change them in Settings › Home screen.
+- **Forecast:** tap the weather next to the date. A panel slides up with the next 24 hours
+  (temperature, chance and amount of rain), when it will rain, wind, UV, sunrise and sunset,
+  and 7 days; tap a day to see it hour by hour. **↻** refreshes; swipe down, tap outside or
+  press Back to close.
 - **Open the drawer:** swipe up anywhere on the home screen.
 - **Move an app:** long-press it and drag it to an empty cell. Drop it on another app to make
   a folder. Drag it to **✕ Remove** at the top to take it off (it stays in the drawer).

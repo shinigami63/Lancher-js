@@ -13,6 +13,7 @@ import {FolderView} from './ui/FolderView';
 import {HomeScreen} from './ui/HomeScreen';
 import {Leaving, LEAVE_MS, Txt} from './ui/kit';
 import {SettingsScreen} from './ui/Settings';
+import {WeatherPanel} from './ui/Weather';
 import {WidgetPanel} from './ui/WidgetPanel';
 import {WidgetPicker, WidgetsManager} from './ui/Widgets';
 
@@ -44,6 +45,8 @@ function renderOverlay(o: Overlay) {
       return <WidgetPicker target={o.target} />;
     case 'homeMenu':
       return <HomeMenu />;
+    case 'weather':
+      return <WeatherPanel />;
     case 'welcome':
       return <Welcome />;
     default:

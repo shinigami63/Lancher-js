@@ -3,7 +3,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {refreshWeather} from '../bootstrap';
 import {native} from '../native';
 import {chooseClockStyle} from '../store/actions';
-import {launcher, runtime, toast} from '../store/store';
+import {launcher, openOverlay, runtime} from '../store/store';
 import {Theme, useTheme} from '../theme';
 import {describeWeather} from '../utils/weather';
 
@@ -110,7 +110,7 @@ export function Header() {
       text: `${w.icon} ${weather.temp}°`,
       onPress: () => {
         refreshWeather(true);
-        toast(`${st.weather.city}: ${w.text}, ${weather.temp}° (${weather.min}° / ${weather.max}°)`);
+        openOverlay({type: 'weather'});
       },
     });
   }

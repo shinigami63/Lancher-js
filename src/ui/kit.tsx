@@ -1,8 +1,9 @@
-import React, {createContext, useContext, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import React, {createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
   Animated,
   Easing,
   Keyboard,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleProp,
@@ -88,6 +89,7 @@ export function Sheet({
   onBack,
   contentStyle,
   toEnd,
+  swipeDown,
 }: {
   title?: string;
   children: React.ReactNode;
@@ -99,6 +101,8 @@ export function Sheet({
   contentStyle?: StyleProp<ViewStyle>;
   /** Keep the bottom of the content in view, where the reply box is. */
   toEnd?: boolean;
+  /** A swipe down closes the panel (from anywhere while its content is at the top). */
+  swipeDown?: boolean;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -115,6 +119,19 @@ export function Sheet({
     Animated.timing(glide, {toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
   }, [glide, lift]);
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrolled = useRef(0);
+  const close = useRef(onClose);
+  close.current = onClose;
+  // The swipe only starts the motion; the panel finishes leaving on its own.
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_e, g) => scrolled.current <= 0 && g.dy > 12 && g.dy > Math.abs(g.dx) * 2,
+        onPanResponderGrant: () => close.current(),
+        onPanResponderTerminationRequest: () => false,
+      }),
+    [],
+  );
   const showEnd = () => {
     if (toEnd) {
       scroller.current?.scrollToEnd({animated: false});
@@ -127,6 +144,7 @@ export function Sheet({
       </Animated.View>
       <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, {bottom: lift}]}>
         <Animated.View
+          {...(swipeDown ? swipe.panHandlers : {})}
           style={[
             styles.sheet,
             {
@@ -166,6 +184,10 @@ export function Sheet({
               ref={scroller}
               onLayout={showEnd}
               onContentSizeChange={showEnd}
+              onScroll={e => {
+                scrolled.current = e.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={16}
               contentContainerStyle={[styles.body, contentStyle]}
               keyboardShouldPersistTaps="handled">
               {children}
