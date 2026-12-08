@@ -79,8 +79,9 @@ There is no access to notifications, contacts, files or the launcher's settings.
   so it follows the user's colours.
 - Fill the box (`height: 100%`) and adapt to it. The user resizes panel widgets, so check a
   half-width tile (about 170 dp wide) as well as full width; container queries work well.
-- Touch targets of 36 px or more. Sideways drags that start on the widget belong to it
-  (sliders); up and down drags scroll the panel.
+- Touch targets of 36 px or more. A touch that starts on the widget belongs to it: taps and
+  sideways drags (sliders) never reach the home screen, holding does nothing, and up and down
+  drags scroll the panel.
 - Animate with `transform` and `opacity`. Update no more than once a second.
 - After creating or changing one, call `get_widget` and read `errors`.
 
@@ -104,19 +105,29 @@ A battery ring with the next alarm (`height: 110`):
 
 ```html
 <style>
+  .box{height:100%;container-type:inline-size}
   .card{height:100%;display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:28px;
     background:var(--panel,rgba(20,20,28,.6));border:1px solid var(--panel-border,rgba(255,255,255,.12))}
-  .ring{width:72px;height:72px;flex:none;border-radius:50%;display:grid;place-items:center;
-    background:conic-gradient(var(--accent) calc(var(--pct,0)*1%),var(--chip) 0)}
-  .ring b{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
-    background:#16161e;font-size:17px}
+  .ring{position:relative;width:72px;height:72px;flex:none;display:grid;place-items:center;font-size:17px;
+    font-weight:600}
+  .ring i{position:absolute;inset:0;border-radius:50%;
+    background:conic-gradient(var(--accent) calc(var(--pct,0)*1%),var(--chip) 0);
+    -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 8px),#000 calc(100% - 7px))}
+  .words{min-width:0}
   .big{font-size:18px;font-weight:600}
   .dim{font-size:13px;color:var(--text-dim);margin-top:3px}
+  /* Half-width tile: smaller ring, tighter text. */
+  @container (max-width:230px){
+    .card{gap:10px;padding:12px}
+    .ring{width:56px;height:56px;font-size:13px}
+    .big{font-size:15px}
+    .dim{font-size:11.5px}
+  }
 </style>
-<div class="card">
-  <div class="ring" id="ring"><b id="pct">–</b></div>
-  <div><div class="big" id="head">Battery</div><div class="dim" id="sub"></div></div>
-</div>
+<div class="box"><div class="card">
+  <div class="ring" id="ring"><i></i><span id="pct">–</span></div>
+  <div class="words"><div class="big" id="head">Battery</div><div class="dim" id="sub"></div></div>
+</div></div>
 <script>
   lancher.on(function (s) {
     var b = s.system.battery;

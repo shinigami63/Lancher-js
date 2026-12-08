@@ -24,8 +24,9 @@ export function WidgetArea() {
         showsHorizontalScrollIndicator={false}
         style={{width: w, height: current.height}}
         onMomentumScrollEnd={e => setPage(Math.round(e.nativeEvent.contentOffset.x / w))}>
+        {/* Each page takes the touch, so a tap here is not also one on the home screen. */}
         {widgets.map(wd => (
-          <View key={wd.id} style={{width: w, height: wd.height}}>
+          <View key={wd.id} style={{width: w, height: wd.height}} onStartShouldSetResponder={() => true}>
             <LancherWidgetView widgetId={wd.id} style={{width: w, height: wd.height}} />
           </View>
         ))}

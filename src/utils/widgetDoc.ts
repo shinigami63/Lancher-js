@@ -41,6 +41,11 @@ const SCRIPT = `
     for (var name in theme) style.setProperty('--' + name, theme[name]);
     subs.forEach(call);
   };
+  // The values are there for the first paint, then the launcher is told it can show the widget.
+  document.addEventListener('DOMContentLoaded', function(){
+    try { var s = window.LancherNative.state(); if (s && !api.state.ready) window.__lancher(JSON.parse(s)); } catch (e) {}
+    setTimeout(function(){ send({type:'ready'}); }, 40);
+  });
   window.addEventListener('error', function(e){ send({type:'error', message:String(e.message)}); });
   window.addEventListener('unhandledrejection', function(e){ send({type:'error', message:'Promise: ' + String(e.reason)}); });
 })();

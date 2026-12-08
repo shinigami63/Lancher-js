@@ -11,6 +11,7 @@ import type {
 } from '../types';
 import {createStore} from './createStore';
 import {createDefaultState, defaultSettings, STATE_VERSION} from './defaults';
+import {refreshNowPlaying} from '../widgetTemplates/nowPlaying';
 
 // ------------------------------------------------------------------ helpers
 
@@ -80,6 +81,7 @@ export function normalizeState(raw: unknown): LauncherState {
     ? merged.customWidgets
         .filter(w => w && typeof w.id === 'string' && typeof w.html === 'string')
         .map(w => (w.width ? w : {...w, width: 'full' as const}))
+        .map(refreshNowPlaying)
     : [];
   merged.panelOrder = Array.isArray(merged.panelOrder) ? merged.panelOrder.filter(x => typeof x === 'string') : [];
   if (Number(raw.version ?? 1) < 2) {

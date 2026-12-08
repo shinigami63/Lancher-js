@@ -20,6 +20,7 @@ import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.ViewManagerDelegate
 import com.facebook.react.uimanager.annotations.ReactProp
+import com.facebook.react.uimanager.events.NativeGestureUtil
 import com.facebook.react.uimanager.events.Event
 import com.facebook.react.viewmanagers.LancherHtmlViewManagerDelegate
 import com.facebook.react.viewmanagers.LancherHtmlViewManagerInterface
@@ -34,13 +35,17 @@ import kotlin.math.abs
 class HtmlWidgetView(private val reactContext: ThemedReactContext) : FrameLayout(reactContext) {
   var html = ""
   /** JSON with the live values (media, theme, battery...) handed to the page. */
-  var feed = ""
+  @Volatile var feed = ""
 
   private var web: WebView? = null
   private var shownHtml: String? = null
   private var ready = false
 
   private inner class Bridge {
+    /** The values as they are now, read by the page while it loads. */
+    @JavascriptInterface
+    fun state(): String = feed
+
     @JavascriptInterface
     fun post(message: String) {
       if (message.length <= 4000) this@HtmlWidgetView.post { emit(message) }
@@ -54,6 +59,9 @@ class HtmlWidgetView(private val reactContext: ThemedReactContext) : FrameLayout
     w.overScrollMode = View.OVER_SCROLL_NEVER
     w.isVerticalScrollBarEnabled = false
     w.isHorizontalScrollBarEnabled = false
+    // Holding a finger on a widget does nothing: no text selection, menu or buzz.
+    w.setOnLongClickListener { true }
+    w.isHapticFeedbackEnabled = false
     w.settings.javaScriptEnabled = true
     w.settings.domStorageEnabled = true
     w.settings.allowFileAccess = false
@@ -124,20 +132,34 @@ class HtmlWidgetView(private val reactContext: ThemedReactContext) : FrameLayout
 
   private var downX = 0f
   private var downY = 0f
+  private var directionKnown = false
   private val slop = ViewConfiguration.get(reactContext).scaledTouchSlop
 
-  // A sideways drag that starts on a widget is the widget's (sliders, swipe away); an up and
-  // down one is left free to scroll the widget panel.
+  // A touch that starts on a widget is the widget's: its buttons, sliders and swipes work, and
+  // the home screen's tap, long-press and swipe handling lets go of it. Only an up and down drag
+  // is given back, so the widget panel still scrolls.
   override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
     when (ev.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         downX = ev.x
         downY = ev.y
+        directionKnown = false
+        // Without this React Native's own gesture handling cancels the touch as soon as the
+        // finger shifts, and a button never gets its click.
+        NativeGestureUtil.notifyNativeGestureStarted(this, ev)
+        parent?.requestDisallowInterceptTouchEvent(true)
       }
-      MotionEvent.ACTION_MOVE -> {
+      MotionEvent.ACTION_MOVE -> if (!directionKnown) {
         val dx = abs(ev.x - downX)
-        if (dx > slop / 2 && dx > abs(ev.y - downY)) parent?.requestDisallowInterceptTouchEvent(true)
+        val dy = abs(ev.y - downY)
+        if (dx > slop / 2 && dx > dy) {
+          directionKnown = true
+        } else if (dy > slop) {
+          directionKnown = true
+          parent?.requestDisallowInterceptTouchEvent(false)
+        }
       }
+      MotionEvent.ACTION_UP -> NativeGestureUtil.notifyNativeGestureEnded(this, ev)
     }
     return super.dispatchTouchEvent(ev)
   }
@@ -145,7 +167,15 @@ class HtmlWidgetView(private val reactContext: ThemedReactContext) : FrameLayout
   // No animations or video work while the widget is out of sight (another app, panel closed).
   override fun onVisibilityAggregated(isVisible: Boolean) {
     super.onVisibilityAggregated(isVisible)
-    if (isVisible) web?.onResume() else web?.onPause()
+    val w = web ?: return
+    if (isVisible) {
+      // Coming back: hand over what changed meanwhile and draw a fresh frame.
+      w.onResume()
+      send()
+      w.invalidate()
+    } else {
+      w.onPause()
+    }
   }
 
   // React Native lays out its own views only; lay out the native child ourselves.

@@ -162,18 +162,24 @@ export function HomeScreen() {
     timer: ReturnType<typeof setTimeout> | null;
     menu: boolean;
     lastTap: number;
+    /** The finger came down on the home screen itself, not on something that handed it over. */
+    fromStart: boolean;
   }>({
     mode: null,
     side: 'right',
     timer: null,
     menu: false,
     lastTap: 0,
+    fromStart: false,
   });
 
   const pan = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponder: () => {
+          gesture.current.fromStart = true;
+          return true;
+        },
         onMoveShouldSetPanResponderCapture: (_e, g) => {
           const d = drag.current;
           if (d && Math.abs(g.dx) + Math.abs(g.dy) > 10) {
@@ -186,17 +192,28 @@ export function HomeScreen() {
           }
           return false;
         },
-        onMoveShouldSetPanResponder: (_e, g) =>
-          !runtime.get().drawerOpen &&
-          !runtime.get().panel?.open &&
-          !runtime.get().overlays.length &&
-          (Math.abs(g.dy) > 14 || Math.abs(g.dx) > 20),
+        onMoveShouldSetPanResponder: (_e, g) => {
+          const claim =
+            !runtime.get().drawerOpen &&
+            !runtime.get().panel?.open &&
+            !runtime.get().overlays.length &&
+            (Math.abs(g.dy) > 14 || Math.abs(g.dx) > 20);
+          if (claim) {
+            gesture.current.fromStart = false;
+          }
+          return claim;
+        },
         onPanResponderTerminationRequest: () => !drag.current,
         onPanResponderGrant: () => {
           const gs = gesture.current;
+          if (gs.timer) {
+            clearTimeout(gs.timer);
+            gs.timer = null;
+          }
           gs.mode = null;
           gs.menu = false;
-          if (!drag.current) {
+          // Long-press means holding still from the start, never a swipe that began elsewhere.
+          if (!drag.current && gs.fromStart) {
             gs.timer = setTimeout(() => {
               gs.menu = true;
               native.haptic('long');

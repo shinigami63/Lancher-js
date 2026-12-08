@@ -30,6 +30,7 @@ import {
 } from '../store/panel';
 import {launcher, openOverlay, runtime, toast} from '../store/store';
 import {useTheme} from '../theme';
+import {withAlpha} from '../utils/colors';
 import type {CustomWidget, WidgetShowWhen, WidgetWidth} from '../types';
 import {widgetShown} from '../utils/widgetDoc';
 import {changeCustomWidget, deleteCustomWidget} from '../widgets';
@@ -226,7 +227,10 @@ function Card({
         height,
         transform: [{translateX: trail}, {scale: edit.interpolate({inputRange: [0, 1], outputRange: [1, 0.965]})}],
       }}>
-      <View style={StyleSheet.absoluteFill} pointerEvents={editing ? 'none' : 'auto'}>
+      <View
+        style={StyleSheet.absoluteFill}
+        pointerEvents={editing ? 'none' : 'auto'}
+        onStartShouldSetResponder={() => !item.custom}>
         {item.custom ? (
           <HtmlFrame widget={item.custom} feed={feed} />
         ) : (
@@ -387,7 +391,7 @@ function Panel({side, open, shown}: {side: PanelSide; open: boolean; shown: bool
       pointerEvents={open ? 'auto' : 'none'}
       style={[
         StyleSheet.absoluteFill,
-        {backgroundColor: t.drawerBg, paddingTop: insets.top + 6},
+        {backgroundColor: withAlpha(t.drawerBg, t.amoled ? 0.97 : t.dark ? 0.76 : 0.9), paddingTop: insets.top + 6},
         shown ? null : styles.gone,
         slide,
       ]}
