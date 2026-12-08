@@ -51,6 +51,11 @@ export function rgba(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
+/** The same rgba() colour with another opacity. */
+export function withAlpha(color: string, alpha: number): string {
+  return color.replace(/[\d.]+\)$/, `${alpha})`);
+}
+
 export function luminance(hex: string): number {
   const [r, g, b] = hexToRgb(hex).map(v => {
     const c = v / 255;

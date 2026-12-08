@@ -48,7 +48,7 @@ export function useWidgetFeed(place: WidgetPlace): string {
 }
 
 /** A widget's page, filling its parent. */
-export function HtmlFrame({widget, feed}: {widget: CustomWidget; feed: string}) {
+export function HtmlFrame({widget, feed, onReady}: {widget: CustomWidget; feed: string; onReady?: () => void}) {
   const page = useMemo(() => widgetDocument(widget.html), [widget.html]);
   return (
     // Takes the touch, so home screen swipes and long-press leave the widget alone.
@@ -60,7 +60,13 @@ export function HtmlFrame({widget, feed}: {widget: CustomWidget; feed: string}) 
         style={StyleSheet.absoluteFill}
         html={page}
         feed={feed}
-        onWidgetMessage={e => widgetMessage(widget.id, e.nativeEvent.message)}
+        onWidgetMessage={e => {
+          if (e.nativeEvent.message === '{"type":"ready"}') {
+            onReady?.();
+          } else {
+            widgetMessage(widget.id, e.nativeEvent.message);
+          }
+        }}
       />
     </View>
   );
@@ -70,6 +76,16 @@ export function HtmlFrame({widget, feed}: {widget: CustomWidget; feed: string}) 
 function Slot({widget, feed, visible}: {widget: CustomWidget; feed: string; visible: boolean}) {
   const anim = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(visible);
+  // It grows in only once its page has drawn, so no empty box or placeholder flashes by.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!mounted) {
+      setReady(false);
+    } else if (!ready) {
+      const fallback = setTimeout(() => setReady(true), 1500);
+      return () => clearTimeout(fallback);
+    }
+  }, [mounted, ready]);
   // While folding away it keeps showing what it had, not "nothing playing".
   const frozen = useRef(feed);
   if (visible) {
@@ -78,6 +94,9 @@ function Slot({widget, feed, visible}: {widget: CustomWidget; feed: string; visi
   useEffect(() => {
     if (visible) {
       setMounted(true);
+      if (!ready) {
+        return;
+      }
     }
     const run = Animated.timing(anim, {
       toValue: visible ? 1 : 0,
@@ -92,7 +111,7 @@ function Slot({widget, feed, visible}: {widget: CustomWidget; feed: string; visi
       }
     });
     return () => run.stop();
-  }, [visible, anim]);
+  }, [visible, ready, anim]);
   if (!mounted && !visible) {
     return null;
   }
@@ -108,7 +127,7 @@ function Slot({widget, feed, visible}: {widget: CustomWidget; feed: string; visi
   return (
     <Animated.View style={[styles.slot, grow]}>
       <Animated.View style={[styles.card, rise]}>
-        <HtmlFrame widget={widget} feed={frozen.current} />
+        <HtmlFrame widget={widget} feed={frozen.current} onReady={() => setReady(true)} />
       </Animated.View>
     </Animated.View>
   );

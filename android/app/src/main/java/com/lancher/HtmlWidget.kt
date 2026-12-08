@@ -34,13 +34,17 @@ import kotlin.math.abs
 class HtmlWidgetView(private val reactContext: ThemedReactContext) : FrameLayout(reactContext) {
   var html = ""
   /** JSON with the live values (media, theme, battery...) handed to the page. */
-  var feed = ""
+  @Volatile var feed = ""
 
   private var web: WebView? = null
   private var shownHtml: String? = null
   private var ready = false
 
   private inner class Bridge {
+    /** The values as they are now, read by the page while it loads. */
+    @JavascriptInterface
+    fun state(): String = feed
+
     @JavascriptInterface
     fun post(message: String) {
       if (message.length <= 4000) this@HtmlWidgetView.post { emit(message) }
@@ -145,7 +149,15 @@ class HtmlWidgetView(private val reactContext: ThemedReactContext) : FrameLayout
   // No animations or video work while the widget is out of sight (another app, panel closed).
   override fun onVisibilityAggregated(isVisible: Boolean) {
     super.onVisibilityAggregated(isVisible)
-    if (isVisible) web?.onResume() else web?.onPause()
+    val w = web ?: return
+    if (isVisible) {
+      // Coming back: hand over what changed meanwhile and draw a fresh frame.
+      w.onResume()
+      send()
+      w.invalidate()
+    } else {
+      w.onPause()
+    }
   }
 
   // React Native lays out its own views only; lay out the native child ourselves.

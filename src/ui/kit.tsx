@@ -16,7 +16,8 @@ import {
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {native} from '../native';
-import {closeOverlay} from '../store/store';
+import {withAlpha} from '../utils/colors';
+import {closeOverlay, runtime} from '../store/store';
 import {useTheme} from '../theme';
 
 export function Txt(props: TextProps & {dim?: boolean; faint?: boolean; size?: number; weight?: 'light' | 'normal' | 'strong'; color?: string}) {
@@ -59,6 +60,8 @@ export function Sheet({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  // Over the widget panel the sheet is solid: bright widgets would show through the glass.
+  const overPanel = runtime.use(s => !!s.panel?.open);
   const anim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(anim, {
@@ -78,7 +81,7 @@ export function Sheet({
         style={[
           styles.sheet,
           {
-            backgroundColor: t.panelStrong,
+            backgroundColor: overPanel ? withAlpha(t.panelStrong, 1) : t.panelStrong,
             borderColor: t.panelBorder,
             paddingBottom: insets.bottom + 8,
             opacity: anim,
