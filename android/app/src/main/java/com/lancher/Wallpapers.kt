@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
@@ -83,7 +84,23 @@ object Wallpapers {
   fun setFromSource(context: Context, source: String, target: String) {
     val (w, h) = screenSize(context)
     val bmp = ImageLoader.load(context, source, max(w, h) * 2)
-    WallpaperManager.getInstance(context).setBitmap(bmp, null, true, which(target))
+    WallpaperManager.getInstance(context).setBitmap(fit(bmp, w, h), null, true, which(target))
+  }
+
+  /**
+   * Centre-crops and scales a picture to exactly the screen. At any other size the display has to
+   * stretch it itself, which some phones do differently from one frame to the next.
+   */
+  private fun fit(src: Bitmap, w: Int, h: Int): Bitmap {
+    if (src.width == w && src.height == h) return src
+    val scale = max(w / src.width.toFloat(), h / src.height.toFloat())
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val matrix = Matrix().apply {
+      setScale(scale, scale)
+      postTranslate((w - src.width * scale) / 2, (h - src.height * scale) / 2)
+    }
+    Canvas(out).drawBitmap(src, matrix, Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG))
+    return out
   }
 
   /** Builds a smooth gradient wallpaper with a soft glow, then sets it. */
