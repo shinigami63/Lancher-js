@@ -3,7 +3,6 @@
  * opens every screen and panel, so a crash shows up here before it reaches the phone.
  */
 import React from 'react';
-import {FlatList} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import type {AppInfo} from '../src/types';
 
@@ -113,33 +112,39 @@ it('closes the drawer on a swipe down, but not on a small nudge', async () => {
   });
 });
 
-it('hands the app list nothing new when the drawer opens, so no icon is redrawn', async () => {
-  const list = () => root.root.findByType(FlatList).props as Record<string, unknown>;
+const hosts = (name: string) => root.root.findAll(n => (n.type as unknown) === name);
+
+it('gives the native grid every app A to Z, and the order to show', () => {
+  const grid = hosts('LancherAppGrid')[0].props;
+  const names = (JSON.parse(grid.apps) as {l: string}[]).map(a => a.l);
+  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  expect(JSON.parse(grid.order)).toHaveLength(mockApps.length);
+});
+
+it('hands the grid nothing new when the drawer opens', async () => {
+  const props = () => hosts('LancherAppGrid')[0].props as Record<string, unknown>;
   await ReactTestRenderer.act(async () => {
     closeDrawer();
     await flush();
   });
-  const before = list();
+  const before = props();
   await ReactTestRenderer.act(async () => {
     openDrawer();
     await flush();
   });
-  const after = list();
-  expect(Object.keys(after).filter(k => after[k] !== before[k])).toEqual([]);
+  const changed = ['apps', 'order', 'gridStyle', 'badges', 'resetToken'].filter(k => props()[k] !== before[k]);
+  expect(changed).toEqual([]);
 });
 
-it('lets go of the letter as soon as the finger lifts', async () => {
-  const strip = () => root.root.find(n => n.props.accessibilityLabel === 'A to Z app slider' && !!n.props.onResponderGrant);
-  const touch = (pageY: number) => ({
-    nativeEvent: {pageY, touches: []},
-    touchHistory: {touchBank: [], numberActiveTouches: 0, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: 0},
-  });
+it('dims the suggestions only while a letter is held', async () => {
+  const strip = () => hosts('LancherAzStrip')[0].props;
   await ReactTestRenderer.act(async () => {
-    strip().props.onResponderGrant(touch(500));
+    strip().onScrubStart({nativeEvent: {letter: ''}});
+    strip().onScrub({nativeEvent: {letter: 'W'}});
   });
-  expect(runtime.get().scrub).not.toBeNull();
+  expect(runtime.get().scrub).toBe('W');
   await ReactTestRenderer.act(async () => {
-    strip().props.onResponderRelease(touch(500));
+    strip().onScrub({nativeEvent: {letter: ''}});
   });
   expect(runtime.get().scrub).toBeNull();
 });
