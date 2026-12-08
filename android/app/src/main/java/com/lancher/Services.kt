@@ -26,6 +26,7 @@ class BadgeService : NotificationListenerService() {
     connected = true
     instance = this
     refresh()
+    MediaHub.start(this)
     // Tells an open long-press menu to load again: access may have just been given.
     LancherEvents.emit("notifications", JSONObject().put("pkg", "*").toString())
   }
@@ -35,6 +36,7 @@ class BadgeService : NotificationListenerService() {
     instance = null
     counts = emptyMap()
     LancherEvents.emit("badges", json())
+    MediaHub.stop()
   }
 
   override fun onNotificationPosted(sbn: StatusBarNotification?) = changed(sbn)

@@ -1,6 +1,7 @@
 import type {Category, LauncherState, Settings} from '../types';
+import {nowPlayingWidget} from '../widgetTemplates/nowPlaying';
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 export const defaultSettings: Settings = {
   theme: 'system',
@@ -32,7 +33,7 @@ export const defaultSettings: Settings = {
   gestures: {
     doubleTap: {type: 'lock'},
     swipeDown: {type: 'notifications'},
-    swipeLeft: {type: 'none'},
+    swipeLeft: {type: 'panel'},
     swipeRight: {type: 'search'},
   },
   searchContacts: false,
@@ -133,5 +134,7 @@ export function createDefaultState(): LauncherState {
     customIcons: {},
     usage: {},
     widgets: [],
+    customWidgets: [nowPlayingWidget()],
+    panelOrder: [],
   };
 }

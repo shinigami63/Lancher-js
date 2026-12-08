@@ -6,7 +6,8 @@ import {useTheme} from '../theme';
 
 /** Android widgets on the home screen, swipe sideways between them. */
 export function WidgetArea() {
-  const widgets = launcher.use(s => s.widgets);
+  const all = launcher.use(s => s.widgets);
+  const widgets = all.filter(w => w.place !== 'panel');
   const {width} = useWindowDimensions();
   const t = useTheme();
   const [page, setPage] = useState(0);

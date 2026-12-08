@@ -3,10 +3,13 @@ import {AppState, BackHandler} from 'react-native';
 import {handleBridgeCommand} from './bridge';
 import {native, onNative} from './native';
 import {autoFillDock, closeDrawer, goHome} from './store/actions';
+import {closePanel} from './store/panel';
 import {closeOverlay, launcher, openOverlay, runtime} from './store/store';
 import {buildCategoryMap} from './utils/categorize';
 import {listenForUpdates, maybeAutoCheck, startupUpdateCheck} from './updates';
 import {fetchWeather} from './utils/weather';
+import {chargingChanged, setMedia} from './widgets';
+import type {MediaInfo} from './types';
 
 let loading: Promise<void> | null = null;
 let again = false;
@@ -56,7 +59,10 @@ function cleanupMissing() {
 }
 
 export function refreshSystem() {
-  runtime.set({system: native.getSystemInfo(), material: native.getMaterialColors()});
+  const was = !!runtime.get().system.charging;
+  const system = native.getSystemInfo();
+  runtime.set({system, material: native.getMaterialColors()});
+  chargingChanged(was, !!system.charging);
 }
 
 let weatherBusy = false;
@@ -100,6 +106,7 @@ export function useBootstrap() {
   useEffect(() => {
     refreshSystem();
     runtime.set({badges: native.getBadges()});
+    setMedia(native.getMedia());
     let appsTimer: ReturnType<typeof setTimeout> | null = null;
     const subs = [
       onNative('appsChanged', () => {
@@ -109,9 +116,11 @@ export function useBootstrap() {
         appsTimer = setTimeout(reloadApps, 1200);
       }),
       onNative<Record<string, number>>('badges', b => runtime.set({badges: b})),
+      onNative<{media: MediaInfo | null}>('media', e => setMedia(e.media ?? null)),
       onNative<{wasVisible?: boolean}>('homePressed', e => goHome(e.wasVisible !== false)),
       onNative('launcherVisible', () => {
         refreshSystem();
+        setMedia(native.getMedia());
         refreshWeather();
       }),
       onNative('wallpaperChanged', () => {
@@ -140,6 +149,12 @@ export function useBootstrap() {
       const r = runtime.get();
       if (r.overlays.length) {
         closeOverlay();
+      } else if (r.panel?.open) {
+        if (r.panelEdit) {
+          runtime.set({panelEdit: false});
+        } else {
+          closePanel();
+        }
       } else if (r.drawerOpen) {
         closeDrawer();
       }

@@ -6,6 +6,7 @@ import type {
   BuildInfo,
   Contact,
   IconPackInfo,
+  MediaInfo,
   MaterialColors,
   Shortcut,
   SystemInfo,
@@ -70,6 +71,9 @@ export const native = {
   openNotification: (key: string): boolean => Native.openNotification(key),
   dismissNotification: (key: string): boolean => Native.dismissNotification(key),
 
+  getMedia: (): MediaInfo | null => parse<{media: MediaInfo | null}>(Native.getMedia(), {media: null}).media ?? null,
+  mediaControl: (action: string, value = 0): boolean => Native.mediaControl(action, value),
+
   getWidgetProviders: async (): Promise<WidgetProvider[]> =>
     parse<WidgetProvider[]>(await Native.getWidgetProviders(), []),
   addWidget: (provider: string) => Native.addWidget(provider),
@@ -94,6 +98,7 @@ export type NativeEvent =
   | 'appsChanged'
   | 'badges'
   | 'notifications'
+  | 'media'
   | 'homePressed'
   | 'launcherVisible'
   | 'wallpaperChanged'

@@ -561,6 +561,16 @@ class LancherModule(private val ctx: ReactApplicationContext) :
 
   override fun dismissNotification(key: String): Boolean = NotificationHub.dismiss(key)
 
+  // ------------------------------------------------------------------ media
+
+  override fun getMedia(): String {
+    // The listener may not be running yet after a restart or a new permission.
+    if (isNotificationAccessEnabled()) NotificationHub.reconnect(ctx)
+    return MediaHub.snapshot()
+  }
+
+  override fun mediaControl(action: String, value: Double): Boolean = MediaHub.control(ctx, action, value)
+
   // ---------------------------------------------------------------- widgets
 
   override fun getWidgetProviders(promise: Promise) = bg(promise) {

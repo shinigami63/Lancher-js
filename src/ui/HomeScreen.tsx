@@ -22,10 +22,12 @@ import {
   runGesture,
   Slot,
 } from '../store/actions';
+import {closePanel, openPanel, panelProgress, PanelSide, preparePanel} from '../store/panel';
 import {closeOverlay, launcher, openOverlay, runtime, toast} from '../store/store';
 import {useTheme} from '../theme';
 import type {AppInfo, HomeItem} from '../types';
 import {AppIcon, FolderIcon, IconImage} from './AppIcon';
+import {CustomWidgets, useShownWidgets, WIDGET_GAP} from './CustomWidgets';
 import {Header} from './Header';
 import {WidgetArea} from './WidgetArea';
 
@@ -52,6 +54,8 @@ export function HomeScreen() {
   const folders = launcher.use(s => s.folders);
   const hidden = launcher.use(s => s.hidden);
   const apps = runtime.use(s => s.apps);
+  const bottomWidgets = useShownWidgets('bottom');
+  const panelFrom = runtime.use(s => s.panel?.side ?? 'right');
   const appMap = useMemo(() => new Map(apps.map(a => [a.key, a])), [apps]);
 
   const cols = settings.homeColumns;
@@ -73,8 +77,8 @@ export function HomeScreen() {
   const hoverRef = useRef<Target>(null);
   const pos = useRef(new Animated.ValueXY()).current;
 
-  const live = useRef({cols, rows, dockCount, size, settings, insetsTop: insets.top, height});
-  live.current = {cols, rows, dockCount, size, settings, insetsTop: insets.top, height};
+  const live = useRef({cols, rows, dockCount, size, settings, insetsTop: insets.top, width, height});
+  live.current = {cols, rows, dockCount, size, settings, insetsTop: insets.top, width, height};
 
   const measure = () => {
     gridRef.current?.measureInWindow((x, y, w, h) => {
@@ -152,8 +156,15 @@ export function HomeScreen() {
   };
 
   // --------------------------------------------------------------- gestures
-  const gesture = useRef<{mode: null | 'up' | 'other'; timer: ReturnType<typeof setTimeout> | null; menu: boolean; lastTap: number}>({
+  const gesture = useRef<{
+    mode: null | 'up' | 'panel' | 'other';
+    side: PanelSide;
+    timer: ReturnType<typeof setTimeout> | null;
+    menu: boolean;
+    lastTap: number;
+  }>({
     mode: null,
+    side: 'right',
     timer: null,
     menu: false,
     lastTap: 0,
@@ -176,7 +187,10 @@ export function HomeScreen() {
           return false;
         },
         onMoveShouldSetPanResponder: (_e, g) =>
-          !runtime.get().drawerOpen && !runtime.get().overlays.length && (Math.abs(g.dy) > 14 || Math.abs(g.dx) > 20),
+          !runtime.get().drawerOpen &&
+          !runtime.get().panel?.open &&
+          !runtime.get().overlays.length &&
+          (Math.abs(g.dy) > 14 || Math.abs(g.dx) > 20),
         onPanResponderTerminationRequest: () => !drag.current,
         onPanResponderGrant: () => {
           const gs = gesture.current;
@@ -214,10 +228,20 @@ export function HomeScreen() {
           }
           if (!gs.mode && (Math.abs(g.dy) > 10 || Math.abs(g.dx) > 10)) {
             gs.mode = g.dy < 0 && Math.abs(g.dy) > Math.abs(g.dx) ? 'up' : 'other';
+            const sideways = g.dx < 0 ? live.current.settings.gestures.swipeLeft : live.current.settings.gestures.swipeRight;
+            if (Math.abs(g.dx) > Math.abs(g.dy) && sideways.type === 'panel') {
+              // The panel comes in from the edge the finger moves away from.
+              gs.mode = 'panel';
+              gs.side = g.dx < 0 ? 'right' : 'left';
+              preparePanel(gs.side);
+            }
           }
           if (gs.mode === 'up') {
             const p = Math.max(0, Math.min(1, -g.dy / (live.current.height * 0.55)));
             drawerProgress.setValue(p);
+          } else if (gs.mode === 'panel') {
+            const pulled = gs.side === 'right' ? -g.dx : g.dx;
+            panelProgress.setValue(Math.max(0, Math.min(1, pulled / live.current.width)));
           }
         },
         onPanResponderRelease: (e, g) => {
@@ -240,10 +264,17 @@ export function HomeScreen() {
             } else {
               closeDrawer();
             }
+          } else if (gs.mode === 'panel') {
+            const dir = gs.side === 'right' ? -1 : 1;
+            if (g.dx * dir > live.current.width * 0.25 || g.vx * dir > 0.35) {
+              openPanel(gs.side);
+            } else {
+              closePanel();
+            }
           } else if (g.dy > 70 && Math.abs(g.dy) > Math.abs(g.dx)) {
             runGesture(st.gestures.swipeDown);
           } else if (Math.abs(g.dx) > 80 && Math.abs(g.dx) > Math.abs(g.dy)) {
-            runGesture(g.dx < 0 ? st.gestures.swipeLeft : st.gestures.swipeRight);
+            runGesture(g.dx < 0 ? st.gestures.swipeLeft : st.gestures.swipeRight, g.dx < 0 ? 'right' : 'left');
           } else if (Math.abs(g.dx) < 10 && Math.abs(g.dy) < 10) {
             const now = Date.now();
             if (now - gs.lastTap < 320) {
@@ -268,6 +299,9 @@ export function HomeScreen() {
           if (gs.mode === 'up' && !runtime.get().drawerOpen) {
             closeDrawer();
           }
+          if (gs.mode === 'panel' && !runtime.get().panel?.open) {
+            closePanel();
+          }
         },
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -276,10 +310,15 @@ export function HomeScreen() {
 
   // ----------------------------------------------------------------- render
   const homeStyle = {
-    opacity: drawerProgress.interpolate({inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: 'clamp'}),
+    opacity: Animated.multiply(
+      drawerProgress.interpolate({inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: 'clamp'}),
+      panelProgress.interpolate({inputRange: [0, 0.75], outputRange: [1, 0], extrapolate: 'clamp'}),
+    ),
     transform: [
       {scale: drawerProgress.interpolate({inputRange: [0, 1], outputRange: [1, 0.92]})},
       {translateY: drawerProgress.interpolate({inputRange: [0, 1], outputRange: [0, -60]})},
+      // Home drifts away behind the incoming widget panel.
+      {translateX: panelProgress.interpolate({inputRange: [0, 1], outputRange: [0, panelFrom === 'right' ? -width * 0.32 : width * 0.32]})},
     ],
   };
 
@@ -348,6 +387,24 @@ export function HomeScreen() {
     );
   }
 
+  // Widgets above the dock sit in the empty rows at the bottom of the grid when they fit there.
+  let emptyRows = 0;
+  while (
+    emptyRows < rows &&
+    gridItems
+      .slice((rows - emptyRows - 1) * cols, (rows - emptyRows) * cols)
+      .every(it => !it || (it.type === 'app' ? !visibleApp(it.key) : !folders[it.id]))
+  ) {
+    emptyRows++;
+  }
+  // The last height is remembered, so nothing jumps while the last widget folds away.
+  const shownHeight = bottomWidgets.reduce((sum, w) => sum + w.height + WIDGET_GAP, 0);
+  const lastHeight = useRef(0);
+  if (shownHeight > 0) {
+    lastHeight.current = shownHeight;
+  }
+  const overGrid = lastHeight.current > 0 && lastHeight.current <= emptyRows * cellH;
+
   const dockSize = Math.min(size, 56);
   const dragItemApp = dragging?.item.type === 'app' ? appMap.get(dragging.item.key) : undefined;
   const dragFolder = dragging?.item.type === 'folder' ? folders[dragging.item.id] : undefined;
@@ -357,8 +414,14 @@ export function HomeScreen() {
       style={[StyleSheet.absoluteFill, {paddingTop: insets.top, paddingBottom: insets.bottom + 6}, homeStyle]}
       {...pan.panHandlers}>
       <Header />
+      <CustomWidgets position="top" />
       <WidgetArea />
       <View style={styles.flex} />
+      <View
+        style={[styles.bottomWidgets, overGrid ? {marginBottom: -rows * cellH} : null, dragging ? styles.faded : null]}
+        pointerEvents={dragging ? 'none' : 'box-none'}>
+        <CustomWidgets position="bottom" />
+      </View>
       <View ref={gridRef} onLayout={measure} style={{paddingHorizontal: hPad}} collapsable={false}>
         {rowsEls}
       </View>
@@ -419,6 +482,8 @@ export function HomeScreen() {
 
 const styles = StyleSheet.create({
   flex: {flex: 1},
+  bottomWidgets: {zIndex: 2},
+  faded: {opacity: 0},
   gridRow: {flexDirection: 'row'},
   cell: {alignItems: 'center', justifyContent: 'center'},
   cellHighlight: {position: 'absolute', borderRadius: 22, borderWidth: 2, opacity: 0.7},

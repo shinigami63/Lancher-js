@@ -8,7 +8,10 @@ import type {
   GestureAction,
   HomeItem,
   LauncherState,
+  WidgetPlace,
+  WidgetWidth,
 } from '../types';
+import {closePanel, openPanel, phoneKey, placeOnPanel, PanelSide} from './panel';
 import {
   closeAllOverlays,
   launcher,
@@ -58,6 +61,9 @@ export function goHome(animated = true) {
   runtime.set(s => ({showHidden: false, homeEpoch: s.homeEpoch + 1}));
   if (runtime.get().drawerOpen) {
     closeDrawer(animated);
+  }
+  if (runtime.get().panel?.open) {
+    closePanel(animated);
   }
 }
 
@@ -437,13 +443,26 @@ export function setCustomIcon(key: string, icon: CustomIcon | null) {
 
 // ---------------------------------------------------------------- widgets
 
-export function addWidgetEntry(id: number, provider: string, label: string, height: number) {
-  launcher.set(s => ({widgets: [...s.widgets, {id, provider, label, height}]}));
+export function addWidgetEntry(
+  id: number,
+  provider: string,
+  label: string,
+  height: number,
+  place: WidgetPlace = 'home',
+  width: WidgetWidth = 'full',
+) {
+  launcher.set(s => ({widgets: [...s.widgets, {id, provider, label, height, place, width}]}));
+  if (place === 'panel') {
+    placeOnPanel(phoneKey(id));
+  }
 }
 
 export function removeWidgetEntry(id: number) {
   native.removeWidget(id);
-  launcher.set(s => ({widgets: s.widgets.filter(w => w.id !== id)}));
+  launcher.set(s => ({
+    widgets: s.widgets.filter(w => w.id !== id),
+    panelOrder: s.panelOrder.filter(k => k !== phoneKey(id)),
+  }));
 }
 
 export function resizeWidget(id: number, delta: number) {
@@ -452,14 +471,30 @@ export function resizeWidget(id: number, delta: number) {
   }));
 }
 
+/** Moves a phone widget between the home screen and the widget panel. */
+export function setWidgetPlace(id: number, place: WidgetPlace) {
+  launcher.set(s => ({
+    widgets: s.widgets.map(w =>
+      w.id === id ? {...w, place, height: place === 'home' ? Math.min(w.height, 520) : w.height} : w,
+    ),
+  }));
+  if (place === 'panel') {
+    placeOnPanel(phoneKey(id));
+  }
+}
+
+/** Reorders the phone widgets on the home screen. */
 export function moveWidget(id: number, delta: number) {
   launcher.set(s => {
     const list = [...s.widgets];
-    const i = list.findIndex(w => w.id === id);
-    const j = i + delta;
-    if (i < 0 || j < 0 || j >= list.length) {
+    const home = list.filter(w => w.place !== 'panel');
+    const k = home.findIndex(w => w.id === id);
+    const other = home[k + delta];
+    if (k < 0 || !other) {
       return {};
     }
+    const i = list.findIndex(w => w.id === id);
+    const j = list.indexOf(other);
     [list[i], list[j]] = [list[j], list[i]];
     return {widgets: list};
   });
@@ -467,12 +502,15 @@ export function moveWidget(id: number, delta: number) {
 
 // ---------------------------------------------------------------- gestures
 
-export async function runGesture(action: GestureAction) {
+export async function runGesture(action: GestureAction, from?: PanelSide) {
   switch (action.type) {
     case 'none':
       return;
     case 'drawer':
       openDrawer();
+      return;
+    case 'panel':
+      openPanel(from);
       return;
     case 'search':
       openDrawer(true);
@@ -503,6 +541,7 @@ export const GESTURE_LABELS: Record<string, string> = {
   recents: 'Recent apps',
   drawer: 'Open app drawer',
   search: 'Search',
+  panel: 'Widget panel',
   settings: 'Lancher settings',
   screenshot: 'Take screenshot',
   powerMenu: 'Power menu',

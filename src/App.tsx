@@ -13,6 +13,7 @@ import {FolderView} from './ui/FolderView';
 import {HomeScreen} from './ui/HomeScreen';
 import {Txt} from './ui/kit';
 import {SettingsScreen} from './ui/Settings';
+import {WidgetPanel} from './ui/WidgetPanel';
 import {WidgetPicker, WidgetsManager} from './ui/Widgets';
 
 function renderOverlay(o: Overlay) {
@@ -40,7 +41,7 @@ function renderOverlay(o: Overlay) {
     case 'widgets':
       return <WidgetsManager />;
     case 'widgetPicker':
-      return <WidgetPicker />;
+      return <WidgetPicker target={o.target} />;
     case 'homeMenu':
       return <HomeMenu />;
     case 'welcome':
@@ -96,13 +97,15 @@ function Root() {
   useBootstrap();
   const t = useTheme();
   const drawerOpen = runtime.use(s => s.drawerOpen);
+  const panelOpen = runtime.use(s => !!s.panel?.open);
   const overlays = runtime.use(s => s.overlays.length);
-  const lightBars = (drawerOpen || overlays > 0) ? !t.dark : t.homeText !== '#ffffff';
+  const lightBars = (drawerOpen || panelOpen || overlays > 0) ? !t.dark : t.homeText !== '#ffffff';
   return (
     <View style={styles.root}>
       <StatusBar barStyle={lightBars ? 'dark-content' : 'light-content'} />
       <HomeScreen />
       <Drawer />
+      <WidgetPanel />
       <Overlays />
       <Toast />
     </View>

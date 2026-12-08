@@ -24,5 +24,5 @@ class LancherPackage : BaseReactPackage() {
   }
 
   override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> =
-      listOf(LancherWidgetViewManager(), LancherPullViewManager())
+      listOf(LancherWidgetViewManager(), LancherPullViewManager(), LancherHtmlViewManager())
 }
