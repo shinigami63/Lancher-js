@@ -6,7 +6,7 @@ import {clampHeight, MAX_HEIGHT, MIN_HEIGHT, openPanel} from '../store/panel';
 import {closeAllOverlays, closeOverlay, launcher, openOverlay, runtime, toast} from '../store/store';
 import {useTheme} from '../theme';
 import type {CustomWidget, WidgetPosition, WidgetProvider, WidgetShowWhen} from '../types';
-import {addCustomWidget, changeCustomWidget, deleteCustomWidget} from '../widgets';
+import {addCustomWidget, changeCustomWidget, deleteCustomWidget, ownWidgets, putOnPanel} from '../widgets';
 import {NOW_PLAYING_NAME, nowPlayingWidget} from '../widgetTemplates/nowPlaying';
 import {NEW_APPS_NAME, newAppsWidget} from '../widgetTemplates/newApps';
 import {Button, Field, Row, Section, Segmented, Sheet, ToggleRow, Txt} from './kit';
@@ -178,9 +178,43 @@ export function WidgetPicker({target}: {target?: 'panel'}) {
     toast('Widget added');
   };
 
+  const custom = launcher.use(s => s.customWidgets);
+  const own = target === 'panel' ? ownWidgets(custom).filter(o => o.widget.name.toLowerCase().includes(q.toLowerCase())) : [];
+
   return (
     <Sheet title="Add a widget" full>
       <Field value={q} onChangeText={setQ} placeholder="Search widgets" />
+      {own.length ? (
+        <Section title="Lancher">
+          {own.map(({widget, saved}) => {
+            const there = saved && widget.position === 'panel' && widget.enabled;
+            return (
+              <Row
+                key={widget.id}
+                title={widget.name}
+                right={there ? undefined : <Txt color={t.accent} size={22}>＋</Txt>}
+                subtitle={
+                  there
+                    ? 'Already on the panel'
+                    : !saved
+                    ? 'Tap to add'
+                    : widget.position === 'panel'
+                    ? 'Turned off, tap to turn on'
+                    : 'Tap to move here from the home screen'
+                }
+                onPress={
+                  there
+                    ? undefined
+                    : () => {
+                        putOnPanel(widget, saved);
+                        closeOverlay();
+                      }
+                }
+              />
+            );
+          })}
+        </Section>
+      ) : null}
       {!list ? <ActivityIndicator color={t.accent} style={styles.mt} /> : null}
       {groups.map(([app, items]) => (
         <Section key={app} title={app}>

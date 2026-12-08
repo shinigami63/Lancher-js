@@ -30,7 +30,7 @@ import {createDefaultState} from '../src/store/defaults';
 import {closePanel, openPanel, panelItems} from '../src/store/panel';
 import {closeAllOverlays, launcher, normalizeState, runtime} from '../src/store/store';
 import {widgetDocument, widgetShown} from '../src/utils/widgetDoc';
-import {setMedia, widgetMessage} from '../src/widgets';
+import {deleteCustomWidget, ownWidgets, putOnPanel, setMedia, widgetMessage} from '../src/widgets';
 import {NOW_PLAYING_NAME, nowPlayingWidget} from '../src/widgetTemplates/nowPlaying';
 import {NEW_APPS_NAME} from '../src/widgetTemplates/newApps';
 import {newApps} from '../src/utils/newApps';
@@ -242,5 +242,25 @@ describe('new apps', () => {
     expect(panelItems(upgraded).map(i => i.custom?.name)).toEqual([NEW_APPS_NAME]);
     const removed = normalizeState({...upgraded, customWidgets: []});
     expect(removed.customWidgets).toEqual([]);
+  });
+});
+
+describe('the panel add list', () => {
+  const rows = () => ownWidgets(launcher.get().customWidgets).map(o => [o.widget.name, o.saved]);
+  const onPanel = () => panelItems(launcher.get()).map(i => i.custom?.name);
+
+  it('offers built-in widgets again after they are deleted, and moves home ones over', () => {
+    reset();
+    expect(rows()).toEqual([[NEW_APPS_NAME, false], [NOW_PLAYING_NAME, true]]);
+
+    const add = ownWidgets(launcher.get().customWidgets)[0];
+    putOnPanel(add.widget, add.saved);
+    expect(onPanel()).toEqual([NEW_APPS_NAME]);
+
+    putOnPanel(launcher.get().customWidgets[0], true);
+    expect(onPanel()).toEqual([NEW_APPS_NAME, NOW_PLAYING_NAME]);
+
+    deleteCustomWidget(launcher.get().customWidgets.find(w => w.name === NEW_APPS_NAME)!.id);
+    expect(rows()).toEqual([[NEW_APPS_NAME, false], [NOW_PLAYING_NAME, true]]);
   });
 });

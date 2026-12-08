@@ -52,23 +52,7 @@ const WHEN: Record<WidgetShowWhen, string> = {
   charging: 'Shows while charging',
 };
 
-function addToPanel() {
-  const picker = () => openOverlay({type: 'widgetPicker', target: 'panel'});
-  const others = launcher.get().customWidgets.filter(w => w.position !== 'panel');
-  if (!others.length) {
-    picker();
-    return;
-  }
-  openOverlay({
-    type: 'choice',
-    title: 'Add to the widget panel',
-    options: [
-      {label: 'A widget from your apps', value: 'phone'},
-      ...others.map(w => ({label: `Move “${w.name}” here`, value: w.id})),
-    ],
-    onPick: v => (v === 'phone' ? picker() : changeCustomWidget(v, {position: 'panel', enabled: true})),
-  });
-}
+const addToPanel = () => openOverlay({type: 'widgetPicker', target: 'panel'});
 
 function removeCustom(w: CustomWidget) {
   openOverlay({

@@ -137,7 +137,8 @@ From top to bottom:
 - A full screen just for widgets. **Open:** swipe left on the home screen (or the side chosen in
   Settings › Gestures › Widget panel), or home screen menu › **Widget panel**.
 - **Close:** a short swipe back, or Back or Home. It glides on its own; no need to drag it across.
-- **＋** adds an app widget straight to the panel.
+- **＋** lists Lancher’s own widgets (New apps, Now playing and any Claude made) above your apps’
+  widgets, and adds the one you tap to the panel.
 - **Edit:** drag the round corner to resize (down for taller, sideways for half or full width),
   **‹ ›** change the order, **⌂** sends it to the home screen, **✕** removes it. **Done** ends.
 

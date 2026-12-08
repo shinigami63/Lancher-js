@@ -5,6 +5,8 @@ import {customKey, placeOnPanel} from './store/panel';
 import {launcher, newId, runtime, toast} from './store/store';
 import type {CustomWidget, MediaInfo, WidgetPosition, WidgetShowWhen} from './types';
 import {norm} from './utils/search';
+import {newAppsWidget} from './widgetTemplates/newApps';
+import {nowPlayingWidget} from './widgetTemplates/nowPlaying';
 
 export const MAX_WIDGETS = 12;
 export const MAX_HTML = 200_000;
@@ -39,6 +41,27 @@ export function deleteCustomWidget(id: string) {
     customWidgets: s.customWidgets.filter(w => w.id !== id),
     panelOrder: s.panelOrder.filter(k => k !== customKey(id)),
   }));
+}
+
+/**
+ * Lancher's own widgets as the panel's ＋ lists them: every one the user has, plus the built-in
+ * ones that were deleted.
+ */
+export function ownWidgets(all: CustomWidget[]): {widget: CustomWidget; saved: boolean}[] {
+  const missing = [newAppsWidget(), nowPlayingWidget()].filter(b => !all.some(w => norm(w.name) === norm(b.name)));
+  return [...all.map(widget => ({widget, saved: true})), ...missing.map(widget => ({widget, saved: false}))].sort(
+    (a, b) => a.widget.name.localeCompare(b.widget.name),
+  );
+}
+
+export function putOnPanel(widget: CustomWidget, saved: boolean) {
+  if (saved) {
+    changeCustomWidget(widget.id, {position: 'panel', enabled: true});
+  } else if (launcher.get().customWidgets.length < MAX_WIDGETS) {
+    addCustomWidget({...widget, position: 'panel'});
+  } else {
+    toast(`You already have ${MAX_WIDGETS} widgets`);
+  }
 }
 
 function unDismiss(when: WidgetShowWhen[]) {
