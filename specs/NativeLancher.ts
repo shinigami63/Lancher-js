@@ -24,6 +24,7 @@ export interface Spec extends TurboModule {
   // ---- system / look ----
   getMaterialColors(): string;
   getSystemInfo(): string;
+  setSteadyScreen(on: boolean): void;
   setWallpaperBlur(radius: number): void;
   setWallpaperFromSource(source: string, target: string): Promise<boolean>;
   setWallpaperGradient(colorsJson: string, angle: number, target: string): Promise<boolean>;

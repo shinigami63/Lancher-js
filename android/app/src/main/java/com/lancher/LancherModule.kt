@@ -262,6 +262,11 @@ class LancherModule(private val ctx: ReactApplicationContext) :
     return o.toString()
   }
 
+  override fun setSteadyScreen(on: Boolean) = ui {
+    val activity = ctx.currentActivity ?: return@ui
+    SteadyScreenView.set(activity, on)
+  }
+
   override fun setWallpaperBlur(radius: Double) = ui {
     val activity = ctx.currentActivity ?: return@ui
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@ui

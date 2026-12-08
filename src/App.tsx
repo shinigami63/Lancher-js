@@ -2,7 +2,8 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Animated, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useBootstrap} from './bootstrap';
-import {overlayKey, runtime} from './store/store';
+import {native} from './native';
+import {launcher, overlayKey, runtime} from './store/store';
 import type {Overlay} from './store/store';
 import {useTheme} from './theme';
 import {AppMenu} from './ui/AppMenu';
@@ -124,6 +125,10 @@ function SystemBars() {
   const panelOpen = runtime.use(s => !!s.panel?.open);
   const overlays = runtime.use(s => s.overlays.length);
   const lightBars = (drawerOpen || panelOpen || overlays > 0) ? !t.dark : t.homeText !== '#ffffff';
+  const steady = launcher.use(s => s.settings.steadyScreen);
+  useEffect(() => {
+    native.setSteadyScreen(steady);
+  }, [steady]);
   return <StatusBar barStyle={lightBars ? 'dark-content' : 'light-content'} />;
 }
 

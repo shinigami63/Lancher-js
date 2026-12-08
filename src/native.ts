@@ -44,6 +44,7 @@ export const native = {
 
   getMaterialColors: (): MaterialColors => parse<MaterialColors>(Native.getMaterialColors(), {}),
   getSystemInfo: (): SystemInfo => parse<SystemInfo>(Native.getSystemInfo(), {}),
+  setSteadyScreen: (on: boolean) => Native.setSteadyScreen(on),
   setWallpaperBlur: (radius: number) => Native.setWallpaperBlur(radius),
   setWallpaperFromSource: (source: string, target = 'home') =>
     Native.setWallpaperFromSource(source, target),

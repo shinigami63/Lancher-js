@@ -179,6 +179,12 @@ function Appearance() {
           value={st.blurWallpaper}
           onChange={v => updateSettings({blurWallpaper: v})}
         />
+        <ToggleRow
+          title="Stop wallpaper flicker"
+          subtitle="Keeps the screen drawing steadily. Uses a little more battery"
+          value={st.steadyScreen}
+          onChange={v => updateSettings({steadyScreen: v})}
+        />
       </Section>
       <Section title="Icons">
         <View style={styles.pad}>

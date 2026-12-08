@@ -82,6 +82,8 @@ export interface Settings {
   accent: string;
   glass: boolean;
   blurWallpaper: boolean;
+  /** Keeps new frames coming so the display does not switch how it draws a still screen. */
+  steadyScreen: boolean;
   font: FontChoice;
   iconShape: IconShape;
   iconPack: string;

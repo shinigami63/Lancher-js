@@ -8,6 +8,7 @@ export const defaultSettings: Settings = {
   accent: 'wallpaper',
   glass: true,
   blurWallpaper: true,
+  steadyScreen: true,
   font: 'system',
   iconShape: 'squircle',
   iconPack: '',
