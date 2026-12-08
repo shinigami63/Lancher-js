@@ -1,0 +1,26 @@
+<style>
+  .card{height:100%;display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:28px;
+    background:var(--panel,rgba(20,20,28,.6));border:1px solid var(--panel-border,rgba(255,255,255,.12))}
+  .ring{width:72px;height:72px;flex:none;border-radius:50%;display:grid;place-items:center;
+    background:conic-gradient(var(--accent) calc(var(--pct,0)*1%),var(--chip) 0)}
+  .ring b{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+    background:#16161e;font-size:17px}
+  .big{font-size:18px;font-weight:600}
+  .dim{font-size:13px;color:var(--text-dim);margin-top:3px}
+</style>
+<div class="card">
+  <div class="ring" id="ring"><b id="pct">–</b></div>
+  <div><div class="big" id="head">Battery</div><div class="dim" id="sub"></div></div>
+</div>
+<script>
+  lancher.on(function (s) {
+    var b = s.system.battery;
+    document.getElementById('ring').style.setProperty('--pct', b || 0);
+    document.getElementById('pct').textContent = b == null ? '–' : b + '%';
+    document.getElementById('head').textContent = s.system.charging ? 'Charging' : 'Battery';
+    var a = s.system.nextAlarm;
+    document.getElementById('sub').textContent = a
+      ? 'Alarm ' + new Date(a).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'})
+      : 'No alarm set';
+  });
+</script>
