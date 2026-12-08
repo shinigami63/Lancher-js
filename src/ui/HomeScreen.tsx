@@ -258,13 +258,13 @@ export function HomeScreen() {
           }
           if (gs.mode === 'up') {
             // The drawer does not follow the finger: a short swipe opens it by itself.
-            if (!gs.opened && g.dy < -24) {
+            if (!gs.opened && g.dy < -10) {
               gs.opened = true;
               openDrawer();
             }
           } else if (gs.mode === 'panel') {
             // Same for the panel: no following the finger, it glides in on its own.
-            if (!gs.opened && g.dx * (gs.side === 'right' ? -1 : 1) > 24) {
+            if (!gs.opened && g.dx * (gs.side === 'right' ? -1 : 1) > 10) {
               gs.opened = true;
               openPanel(gs.side);
             }

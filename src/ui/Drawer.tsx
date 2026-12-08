@@ -1,7 +1,6 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Animated,
-  Easing,
   FlatList,
   Image,
   Keyboard,
@@ -28,6 +27,7 @@ import {searchApps, searchSettings, suggestApps, webActions} from '../utils/sear
 import {AlphabetSlider} from './AlphabetSlider';
 import {AppIcon} from './AppIcon';
 import {Chip, Txt} from './kit';
+import {ScrubCell} from './ScrubCell';
 import {useListGlide} from './useListGlide';
 
 function chunk<T>(arr: T[], n: number): T[][] {
@@ -42,6 +42,40 @@ function chunk<T>(arr: T[], n: number): T[][] {
 const LID = 32;
 /** Left and right margin of the app grid. */
 const SIDE = 24;
+
+const rowKey = (row: AppInfo[], i: number) => (row[0]?.key ?? '') + i;
+
+/**
+ * One app in the drawer. Its props only change when the app or the layout does, so opening the
+ * drawer does not redraw a single icon.
+ */
+const GridIcon = memo(function GridIcon({
+  app,
+  size,
+  width,
+  showLabel,
+  area,
+}: {
+  app: AppInfo;
+  size: number;
+  width: number;
+  showLabel: boolean;
+  area: 'drawer' | 'search';
+}) {
+  return (
+    <AppIcon
+      app={app}
+      size={size}
+      width={width}
+      showLabel={showLabel}
+      onPress={() => launch(app.key)}
+      onLongPress={() => {
+        native.haptic('long');
+        openOverlay({type: 'appMenu', key: app.key, area});
+      }}
+    />
+  );
+});
 
 export function Drawer() {
   const t = useTheme();
@@ -284,19 +318,32 @@ export function Drawer() {
   };
 
   const renderIcon = (a: AppInfo, w = cellW) => (
-    <AppIcon
-      key={a.key}
-      app={a}
-      size={iconSize}
-      width={w}
-      showLabel={settings.showLabels}
-      onPress={() => launch(a.key)}
-      onLongPress={() => {
-        native.haptic('long');
-        openOverlay({type: 'appMenu', key: a.key, area: searching ? 'search' : 'drawer'});
-      }}
-    />
+    <GridIcon key={a.key} app={a} size={iconSize} width={w} showLabel={settings.showLabels} area={searching ? 'search' : 'drawer'} />
   );
+
+  // Everything the list is given stays the same until the apps or the layout change.
+  const renderRow = useCallback(
+    ({item}: {item: AppInfo[]}) => (
+      <View style={[styles.gridRow, {height: rowH}]}>
+        {item.map(a => (
+          <ScrubCell key={a.key} letter={firstLetter(renames[a.key] ?? a.label)}>
+            <GridIcon app={a} size={iconSize} width={cellW} showLabel={settings.showLabels} area="drawer" />
+          </ScrubCell>
+        ))}
+      </View>
+    ),
+    [rowH, renames, iconSize, cellW, settings.showLabels],
+  );
+  const rowLayout = useCallback((_d: unknown, index: number) => ({length: rowH, offset: rowH * index, index}), [rowH]);
+  const listPadding = useMemo(() => ({paddingBottom: insets.bottom + 24}), [insets.bottom]);
+  const dragList = useCallback(() => {
+    stopGlide();
+    if (runtime.get().scrub !== null) {
+      runtime.set({scrub: null});
+    }
+    // stopGlide only uses refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const drawerStyle = {
     // Rises and grows into place while the home screen fades out ahead of it.
@@ -304,7 +351,8 @@ export function Drawer() {
       {translateY: drawerProgress.interpolate({inputRange: [0, 1], outputRange: [height * 0.4, 0]})},
       {scale: drawerProgress.interpolate({inputRange: [0, 1], outputRange: [0.94, 1]})},
     ],
-    opacity: drawerProgress.interpolate({inputRange: [0, 0.08, 0.7, 1], outputRange: [0, 0, 1, 1]}),
+    // Visible from the first frame, so the swipe is answered at once.
+    opacity: drawerProgress.interpolate({inputRange: [0, 0.5, 1], outputRange: [0, 1, 1]}),
   };
 
   const visibleCats = categories.filter(c => (counts[c.id] ?? 0) > 0 || c.id === category);
@@ -527,19 +575,11 @@ export function Drawer() {
               <FlatList
                 ref={listRef}
                 data={rows}
-                keyExtractor={(r, i) => (r[0]?.key ?? '') + i}
-                renderItem={({item}) => (
-                  <View style={[styles.gridRow, {height: rowH}]}>
-                    {item.map(a => (
-                      <ScrubCell key={a.key} letter={firstLetter(renames[a.key] ?? a.label)}>
-                        {renderIcon(a)}
-                      </ScrubCell>
-                    ))}
-                  </View>
-                )}
-                getItemLayout={(_d, index) => ({length: rowH, offset: rowH * index, index})}
+                keyExtractor={rowKey}
+                renderItem={renderRow}
+                getItemLayout={rowLayout}
                 keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{paddingBottom: insets.bottom + 24}}
+                contentContainerStyle={listPadding}
                 ListFooterComponent={GlideRoom}
                 showsVerticalScrollIndicator={false}
                 // The whole list stays drawn, so gliding through it never shows blanks.
@@ -547,12 +587,7 @@ export function Drawer() {
                 windowSize={21}
                 removeClippedSubviews={false}
                 {...glide.listProps}
-                onScrollBeginDrag={() => {
-                  glide.stop();
-                  if (runtime.get().scrub !== null) {
-                    runtime.set({scrub: null});
-                  }
-                }}
+                onScrollBeginDrag={dragList}
               />
             </View>
           </View>
@@ -576,39 +611,6 @@ function GlideRoom() {
   const on = runtime.use(s => s.azView);
   const {height} = useWindowDimensions();
   return on ? <View style={{height: height * 0.55}} /> : null;
-}
-
-const scrubState = (letter: string) => {
-  const s = runtime.get().scrub;
-  return s === null ? 0 : s === letter ? 1 : -1;
-};
-
-/**
- * While the A–Z slider is in use, the apps on its letter step forward and the rest fade back.
- * It listens to the store itself and animates natively, with no re-render per letter.
- */
-function ScrubCell({letter, children}: {letter: string; children: React.ReactNode}) {
-  const shown = useRef(scrubState(letter));
-  const anim = useRef(new Animated.Value(shown.current)).current;
-  useEffect(() => {
-    const apply = () => {
-      const next = scrubState(letter);
-      if (next !== shown.current) {
-        shown.current = next;
-        Animated.timing(anim, {toValue: next, duration: next === 0 ? 450 : 240, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
-      }
-    };
-    apply();
-    return runtime.subscribe(apply);
-  }, [letter, anim]);
-  const style = useMemo(
-    () => ({
-      opacity: anim.interpolate({inputRange: [-1, 0, 1], outputRange: [0.25, 1, 1]}),
-      transform: [{scale: anim.interpolate({inputRange: [-1, 0, 1], outputRange: [0.95, 1, 1.08]})}],
-    }),
-    [anim],
-  );
-  return <Animated.View style={style}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({
