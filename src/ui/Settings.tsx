@@ -214,7 +214,6 @@ function Appearance() {
         />
         <Stepper title="Icon size" value={st.iconSize} min={40} max={72} step={2} onChange={v => updateSettings({iconSize: v})} />
         <ToggleRow title="App names under icons" value={st.showLabels} onChange={v => updateSettings({showLabels: v})} />
-        <ToggleRow title="A–Z slider" subtitle="Slide the letters on the right edge to jump to an app" value={st.homeAlphabet} onChange={v => updateSettings({homeAlphabet: v})} />
       </Section>
       <Section title="Font">
         <View style={[styles.pad, styles.chips]}>

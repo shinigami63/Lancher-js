@@ -33,9 +33,8 @@ Permissions · Problems
 
 - A short swipe up from home opens it. **Close it** with a short swipe down (at the top of the list, or on
   the search bar), with Back, or by pressing Home.
-- **A–Z slider** on the right edge, on the home screen and in the drawer: slide or tap it and the full A–Z
-  list jumps to that letter, with its apps highlighted and their neighbours around them. Turn the home screen
-  one off in Settings › Home screen › **A–Z slider** (setting `homeAlphabet`).
+- **A–Z slider** on the right edge of the drawer only: slide or tap it and the A–Z list glides to that letter,
+  with its apps highlighted and their neighbours around them.
 - **"Suggested for now"** at the top: apps you usually open at this time of day.
 - A small dot marks newly installed apps.
 - **⋮ menu** (top right): Sort A to Z / most used / recently installed, Hidden apps, Manage

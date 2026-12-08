@@ -13,7 +13,6 @@ export const defaultSettings: Settings = {
   iconPack: '',
   iconSize: 54,
   showLabels: true,
-  homeAlphabet: true,
   homeColumns: 4,
   homeRows: 2,
   dockCount: 5,
