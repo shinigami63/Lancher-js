@@ -1,17 +1,18 @@
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Animated, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useBootstrap} from './bootstrap';
 import {overlayKey, runtime} from './store/store';
 import type {Overlay} from './store/store';
 import {useTheme} from './theme';
+import {AlphabetSlider} from './ui/AlphabetSlider';
 import {AppMenu} from './ui/AppMenu';
 import {AppCategories, CategoriesManager, CategoryEditor} from './ui/Categories';
 import {AppPicker, Choice, HomeMenu, IconEditor, Prompt, Welcome} from './ui/Dialogs';
 import {Drawer} from './ui/Drawer';
 import {FolderView} from './ui/FolderView';
 import {HomeScreen} from './ui/HomeScreen';
-import {Txt} from './ui/kit';
+import {Leaving, LEAVE_MS, Txt} from './ui/kit';
 import {SettingsScreen} from './ui/Settings';
 import {WidgetPanel} from './ui/WidgetPanel';
 import {WidgetPicker, WidgetsManager} from './ui/Widgets';
@@ -51,14 +52,38 @@ function renderOverlay(o: Overlay) {
   }
 }
 
+/** Menus, folders and settings. A closed one stays on screen just long enough to ease out. */
 function Overlays() {
   const overlays = runtime.use(s => s.overlays);
+  const [state, setState] = useState(() => ({seen: overlays, shown: overlays}));
+  if (state.seen !== overlays) {
+    const kept = new Set(state.shown);
+    setState({seen: overlays, shown: [...state.shown, ...overlays.filter(o => !kept.has(o))]});
+  }
+  const live = new Set(overlays);
+  const gone = state.shown.filter(o => !live.has(o));
+  const goneKey = gone.map(overlayKey).join(',');
+
+  useEffect(() => {
+    if (!goneKey) {
+      return;
+    }
+    const done = new Set(goneKey.split(',').map(Number));
+    const timer = setTimeout(
+      () => setState(s => ({...s, shown: s.shown.filter(o => !done.has(overlayKey(o)))})),
+      LEAVE_MS + 20,
+    );
+    return () => clearTimeout(timer);
+  }, [goneKey]);
+
   return (
     <>
-      {overlays.map(o => (
-        <View key={overlayKey(o)} style={StyleSheet.absoluteFill}>
-          {renderOverlay(o)}
-        </View>
+      {state.shown.map(o => (
+        <Leaving.Provider key={overlayKey(o)} value={!live.has(o)}>
+          <View style={StyleSheet.absoluteFill} pointerEvents={live.has(o) ? 'auto' : 'none'}>
+            {renderOverlay(o)}
+          </View>
+        </Leaving.Provider>
       ))}
     </>
   );
@@ -105,6 +130,7 @@ function Root() {
       <StatusBar barStyle={lightBars ? 'dark-content' : 'light-content'} />
       <HomeScreen />
       <Drawer />
+      <AlphabetSlider />
       <WidgetPanel />
       <Overlays />
       <Toast />

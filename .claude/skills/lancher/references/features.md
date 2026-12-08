@@ -33,7 +33,9 @@ Permissions · Problems
 
 - A short swipe up from home opens it. **Close it** with a short swipe down (at the top of the list, or on
   the search bar), with Back, or by pressing Home.
-- **Letter bar** on the right (A–Z sort): drag along it to jump to a letter.
+- **A–Z slider** on the right edge, on the home screen and in the drawer: slide or tap it and the full A–Z
+  list jumps to that letter, with its apps highlighted and their neighbours around them. Turn the home screen
+  one off in Settings › Home screen › **A–Z slider** (setting `homeAlphabet`).
 - **"Suggested for now"** at the top: apps you usually open at this time of day.
 - A small dot marks newly installed apps.
 - **⋮ menu** (top right): Sort A to Z / most used / recently installed, Hidden apps, Manage
@@ -131,7 +133,7 @@ From top to bottom:
 
 - A full screen just for widgets. **Open:** swipe left on the home screen (or the side chosen in
   Settings › Gestures › Widget panel), or home screen menu › **Widget panel**.
-- **Close:** swipe back, press Back or Home.
+- **Close:** a short swipe back, or Back or Home. It glides on its own; no need to drag it across.
 - **＋** adds an app widget straight to the panel.
 - **Edit:** drag the round corner to resize (down for taller, sideways for half or full width),
   **‹ ›** change the order, **⌂** sends it to the home screen, **✕** removes it. **Done** ends.

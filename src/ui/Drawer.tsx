@@ -1,10 +1,10 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Animated,
+  Easing,
   FlatList,
   Image,
   Keyboard,
-  PanResponder,
   PermissionsAndroid,
   Pressable,
   ScrollView,
@@ -23,6 +23,7 @@ import {useTheme} from '../theme';
 import type {AppInfo, ColorFamily, Contact} from '../types';
 import {calculate} from '../utils/calc';
 import {COLOR_FAMILIES, rgba} from '../utils/colors';
+import {firstLetter, letterRows} from '../utils/letters';
 import {searchApps, searchSettings, suggestApps, webActions} from '../utils/search';
 import {AppIcon} from './AppIcon';
 import {Chip, Txt} from './kit';
@@ -34,11 +35,6 @@ function chunk<T>(arr: T[], n: number): T[][] {
   }
   return out;
 }
-
-const firstLetter = (s: string) => {
-  const c = s.trim().charAt(0).toUpperCase();
-  return /[A-Z]/.test(c) ? c : '#';
-};
 
 /** Rounded top of the drawer: seen while it moves, tucked above the screen once it is open. */
 const LID = 32;
@@ -52,6 +48,8 @@ export function Drawer() {
   const showHidden = runtime.use(s => s.showHidden);
   const searchFocus = runtime.use(s => s.searchFocus);
   const homeEpoch = runtime.use(s => s.homeEpoch);
+  const scrub = runtime.use(s => s.scrub);
+  const azView = runtime.use(s => s.azView);
   const settings = launcher.use(s => s.settings);
   const hidden = launcher.use(s => s.hidden);
   const categories = launcher.use(s => s.categories);
@@ -69,7 +67,9 @@ export function Drawer() {
 
   const cols = settings.drawerColumns;
   const iconSize = Math.round(settings.iconSize * (cols >= 5 ? 0.86 : 0.95));
-  const cellW = (width - 20 - (settings.drawerSort === 'az' ? 18 : 0)) / cols;
+  // The A–Z slider takes a narrow strip on the right.
+  const cellW = (width - 20 - 18) / cols;
+  const sort = azView ? 'az' : settings.drawerSort;
   const rowH = iconSize + (settings.showLabels ? 44 : 22);
 
   useEffect(() => {
@@ -131,14 +131,14 @@ export function Drawer() {
       return list;
     }
     const name = (a: AppInfo) => renames[a.key] ?? a.label;
-    if (settings.drawerSort === 'usage') {
+    if (sort === 'usage') {
       return [...list].sort((a, b) => (usage[b.key]?.count ?? 0) - (usage[a.key]?.count ?? 0) || name(a).localeCompare(name(b)));
     }
-    if (settings.drawerSort === 'recent') {
+    if (sort === 'recent') {
       return [...list].sort((a, b) => b.installed - a.installed);
     }
     return [...list].sort((a, b) => name(a).localeCompare(name(b), undefined, {sensitivity: 'base'}));
-  }, [visible, category, color, catMap, settings.drawerSort, renames, usage]);
+  }, [visible, category, color, catMap, sort, renames, usage]);
 
   const rows = useMemo(() => chunk(listed, cols), [listed, cols]);
 
@@ -159,19 +159,42 @@ export function Drawer() {
   const settingHits = searching ? searchSettings(query) : [];
   const web = searching ? webActions(query, settings.webEngine) : [];
 
-  const letters = useMemo(() => {
-    if (settings.drawerSort !== 'az' || category || color || searching) {
-      return [] as {letter: string; row: number}[];
+  // ------------------------------------------------------------ A–Z slider
+  const rowOf = useMemo(() => letterRows(listed.map(a => renames[a.key] ?? a.label), cols), [listed, renames, cols]);
+
+  useEffect(() => {
+    runtime.set({drawerSearching: searching});
+  }, [searching]);
+
+  // The slider shows the whole list, so filters make way for it.
+  useEffect(() => {
+    if (azView) {
+      setQuery('');
+      setCategory(null);
+      setColor(null);
+      setColorMode(false);
     }
-    const out: {letter: string; row: number}[] = [];
-    listed.forEach((a, i) => {
-      const l = firstLetter(renames[a.key] ?? a.label);
-      if (!out.length || out[out.length - 1].letter !== l) {
-        out.push({letter: l, row: Math.floor(i / cols)});
-      }
-    });
-    return out;
-  }, [listed, settings.drawerSort, category, color, searching, renames, cols]);
+  }, [azView]);
+
+  useEffect(() => {
+    const row = scrub === null || searching || category || color ? undefined : rowOf[scrub];
+    if (row !== undefined) {
+      // A third of the way down, so the apps just before the letter stay in view.
+      listRef.current?.scrollToIndex({index: row, viewPosition: 0.3, animated: !runtime.get().scrubFresh});
+    }
+  }, [scrub, rowOf, searching, category, color]);
+
+  // Back to the usual order once a slider visit is over and out of sight.
+  useEffect(() => {
+    if (open || !azView) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      runtime.set({azView: false});
+      listRef.current?.scrollToOffset({offset: 0, animated: false});
+    }, 380);
+    return () => clearTimeout(timer);
+  }, [open, azView]);
 
   // ------------------------------------------------------ swipe down to close
   // PullView (native) takes a downward swipe when nothing under the finger can scroll up: the
@@ -271,7 +294,6 @@ export function Drawer() {
       <PullView
         style={styles.pull}
         pullEnabled={open}
-        ignoreRight={letters.length > 1 ? 30 : 0}
         onPull={e => onPull(e.nativeEvent.dy)}
         onPullEnd={e => onPullEnd(e.nativeEvent.dy, e.nativeEvent.vy)}>
         {/* Search bar */}
@@ -462,7 +484,7 @@ export function Drawer() {
           </ScrollView>
         ) : (
           <View style={styles.flex}>
-            {suggestions.length && !category && !color ? (
+            {suggestions.length && !category && !color && !azView ? (
               <View style={styles.suggest}>
                 <Txt size={13} faint style={styles.suggestTitle}>
                   Suggested for now
@@ -481,15 +503,29 @@ export function Drawer() {
                 ref={listRef}
                 data={rows}
                 keyExtractor={(r, i) => (r[0]?.key ?? '') + i}
-                renderItem={({item}) => <View style={styles.gridRow}>{item.map(a => renderIcon(a))}</View>}
+                renderItem={({item}) => (
+                  <View style={styles.gridRow}>
+                    {item.map(a => (
+                      <ScrubCell key={a.key} letter={firstLetter(renames[a.key] ?? a.label)}>
+                        {renderIcon(a)}
+                      </ScrubCell>
+                    ))}
+                  </View>
+                )}
                 getItemLayout={(_d, index) => ({length: rowH, offset: rowH * index, index})}
                 keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{paddingBottom: insets.bottom + 24}}
+                // Room below the last row, so every letter can come up to the same place.
+                contentContainerStyle={{paddingBottom: insets.bottom + 24 + (azView ? height * 0.42 : 0)}}
                 showsVerticalScrollIndicator={false}
-                initialNumToRender={8}
-                windowSize={7}
+                // The whole list stays drawn: the slider jumps anywhere in it at once.
+                initialNumToRender={12}
+                windowSize={21}
+                onScrollBeginDrag={() => {
+                  if (runtime.get().scrub !== null) {
+                    runtime.set({scrub: null});
+                  }
+                }}
               />
-              {letters.length > 1 ? <LetterBar letters={letters} onPick={row => listRef.current?.scrollToIndex({index: row, animated: false})} /> : null}
             </View>
           </View>
         )}
@@ -498,66 +534,21 @@ export function Drawer() {
   );
 }
 
-function LetterBar({letters, onPick}: {letters: {letter: string; row: number}[]; onPick: (row: number) => void}) {
-  const t = useTheme();
-  const [active, setActive] = useState<string | null>(null);
-  const activeRef = useRef<string | null>(null);
-  const layout = useRef({y: 0, h: 1});
-  const viewRef = useRef<React.ComponentRef<typeof View>>(null);
-  const live = useRef(letters);
-  live.current = letters;
-  const pick = (pageY: number) => {
-    const L = live.current;
-    const rel = (pageY - layout.current.y) / layout.current.h;
-    const i = Math.max(0, Math.min(L.length - 1, Math.floor(rel * L.length)));
-    const item = L[i];
-    if (activeRef.current !== item.letter) {
-      activeRef.current = item.letter;
-      native.haptic('tick');
-      onPick(item.row);
-      setActive(item.letter);
-    }
-  };
-  const clear = () => {
-    activeRef.current = null;
-    setActive(null);
-  };
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: e => {
-          viewRef.current?.measureInWindow((_x, y, _w, h) => {
-            layout.current = {y, h: Math.max(1, h)};
-            pick(e.nativeEvent.pageY);
-          });
-        },
-        onPanResponderMove: e => pick(e.nativeEvent.pageY),
-        onPanResponderRelease: clear,
-        onPanResponderTerminate: clear,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+/** While the A–Z slider is in use, the apps on its letter step forward and the rest fade back. */
+function ScrubCell({letter, children}: {letter: string; children: React.ReactNode}) {
+  const state = runtime.use(s => (s.scrub === null ? 0 : s.scrub === letter ? 1 : -1));
+  const anim = useRef(new Animated.Value(state)).current;
+  useEffect(() => {
+    Animated.timing(anim, {toValue: state, duration: state === 0 ? 450 : 200, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
+  }, [state, anim]);
   return (
-    <>
-      <View ref={viewRef} style={styles.letters} {...pan.panHandlers} collapsable={false}>
-        {letters.map(l => (
-          <Txt key={l.letter} size={11} color={active === l.letter ? t.accent : t.textDim} style={styles.letter}>
-            {l.letter}
-          </Txt>
-        ))}
-      </View>
-      {active ? (
-        <View pointerEvents="none" style={[styles.letterBubble, {backgroundColor: t.accent}]}>
-          <Txt size={34} weight="strong" color={t.onAccent}>
-            {active}
-          </Txt>
-        </View>
-      ) : null}
-    </>
+    <Animated.View
+      style={{
+        opacity: anim.interpolate({inputRange: [-1, 0, 1], outputRange: [0.22, 1, 1]}),
+        transform: [{scale: anim.interpolate({inputRange: [-1, 0, 1], outputRange: [0.94, 1, 1.07]})}],
+      }}>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -588,8 +579,8 @@ const styles = StyleSheet.create({
   suggest: {marginTop: 10},
   suggestTitle: {marginLeft: 20, marginBottom: 2},
   divider: {height: StyleSheet.hairlineWidth, marginHorizontal: 20, marginTop: 6},
-  listWrap: {flex: 1, flexDirection: 'row', marginTop: 6},
-  gridRow: {flexDirection: 'row', paddingHorizontal: 10},
+  listWrap: {flex: 1, marginTop: 6},
+  gridRow: {flexDirection: 'row', paddingLeft: 10},
   empty: {textAlign: 'center', marginTop: 40, paddingHorizontal: 30},
   results: {paddingHorizontal: 10, paddingBottom: 40, paddingTop: 6},
   resultGrid: {flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 10},
@@ -601,16 +592,4 @@ const styles = StyleSheet.create({
   contactBtn: {width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginLeft: 6},
   webRow: {borderRadius: 16, paddingHorizontal: 16, paddingVertical: 13, marginBottom: 6},
   tip: {textAlign: 'center', marginTop: 16},
-  letters: {width: 22, paddingVertical: 4, justifyContent: 'space-around', alignItems: 'center', marginRight: 4},
-  letter: {paddingVertical: 0.5},
-  letterBubble: {
-    position: 'absolute',
-    right: 46,
-    top: '35%',
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

@@ -76,8 +76,8 @@ export function HomeScreen() {
   const hoverRef = useRef<Target>(null);
   const pos = useRef(new Animated.ValueXY()).current;
 
-  const live = useRef({cols, rows, dockCount, size, settings, insetsTop: insets.top, width, height});
-  live.current = {cols, rows, dockCount, size, settings, insetsTop: insets.top, width, height};
+  const live = useRef({cols, rows, dockCount, size, settings, insetsTop: insets.top});
+  live.current = {cols, rows, dockCount, size, settings, insetsTop: insets.top};
 
   const measure = () => {
     gridRef.current?.measureInWindow((x, y, w, h) => {
@@ -163,7 +163,7 @@ export function HomeScreen() {
     lastTap: number;
     /** The finger came down on the home screen itself, not on something that handed it over. */
     fromStart: boolean;
-    /** This swipe already sent the drawer on its way. */
+    /** This swipe already sent the drawer or the panel on its way. */
     opened: boolean;
   }>({
     mode: null,
@@ -263,8 +263,11 @@ export function HomeScreen() {
               openDrawer();
             }
           } else if (gs.mode === 'panel') {
-            const pulled = gs.side === 'right' ? -g.dx : g.dx;
-            panelProgress.setValue(Math.max(0, Math.min(1, pulled / live.current.width)));
+            // Same for the panel: no following the finger, it glides in on its own.
+            if (!gs.opened && g.dx * (gs.side === 'right' ? -1 : 1) > 24) {
+              gs.opened = true;
+              openPanel(gs.side);
+            }
           }
         },
         onPanResponderRelease: (e, g) => {
@@ -288,10 +291,12 @@ export function HomeScreen() {
             }
           } else if (gs.mode === 'panel') {
             const dir = gs.side === 'right' ? -1 : 1;
-            if (g.dx * dir > live.current.width * 0.25 || g.vx * dir > 0.35) {
-              openPanel(gs.side);
-            } else {
-              closePanel();
+            if (!gs.opened) {
+              if (g.dx * dir > 12 && g.vx * dir > 0.3) {
+                openPanel(gs.side);
+              } else {
+                closePanel();
+              }
             }
           } else if (g.dy > 70 && Math.abs(g.dy) > Math.abs(g.dx)) {
             runGesture(st.gestures.swipeDown);

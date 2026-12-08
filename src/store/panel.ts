@@ -18,7 +18,7 @@ export function panelSide(): PanelSide {
   return g.swipeLeft.type !== 'panel' && g.swipeRight.type === 'panel' ? 'left' : 'right';
 }
 
-/** Puts the panel just off screen, so a finger can pull it in. */
+/** Mounts the panel just off screen as a swipe begins, so it is ready to glide in. */
 export function preparePanel(side: PanelSide) {
   runtime.set(s => ({panel: {side, open: s.panel?.open ?? false, shown: true}}));
 }
@@ -29,7 +29,12 @@ export function openPanel(side: PanelSide = panelSide()) {
   if (launcher.get().settings.blurWallpaper) {
     native.setWallpaperBlur(70);
   }
-  Animated.spring(panelProgress, {toValue: 1, useNativeDriver: true, damping: 28, stiffness: 250, mass: 0.9}).start();
+  Animated.timing(panelProgress, {
+    toValue: 1,
+    duration: 440,
+    easing: Easing.bezier(0.2, 0.75, 0.2, 1),
+    useNativeDriver: true,
+  }).start();
 }
 
 export function closePanel(animated = true) {
@@ -45,7 +50,7 @@ export function closePanel(animated = true) {
     hide();
     return;
   }
-  Animated.timing(panelProgress, {toValue: 0, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start(
+  Animated.timing(panelProgress, {toValue: 0, duration: 340, easing: Easing.bezier(0.3, 0.3, 0.2, 1), useNativeDriver: true}).start(
     ({finished}) => {
       if (finished) {
         hide();

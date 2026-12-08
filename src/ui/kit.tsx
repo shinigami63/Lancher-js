@@ -1,4 +1,4 @@
-import React, {useEffect, useRef} from 'react';
+import React, {createContext, useContext, useEffect, useRef} from 'react';
 import {
   Animated,
   Easing,
@@ -38,6 +38,25 @@ export function Txt(props: TextProps & {dim?: boolean; faint?: boolean; size?: n
   );
 }
 
+/** True inside a menu or folder that has been closed and is on its way out. */
+export const Leaving = createContext(false);
+export const LEAVE_MS = 220;
+
+/** 0 to 1 as an overlay arrives, and back to 0 as it leaves. */
+export function useArrival(duration = 380) {
+  const leaving = useContext(Leaving);
+  const anim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: leaving ? 0 : 1,
+      duration: leaving ? LEAVE_MS : duration,
+      easing: leaving ? Easing.bezier(0.4, 0, 0.8, 0.6) : Easing.bezier(0.2, 0.75, 0.2, 1),
+      useNativeDriver: true,
+    }).start();
+  }, [anim, leaving, duration]);
+  return anim;
+}
+
 /** Panel that slides up from the bottom (or fills the screen with `full`). */
 export function Sheet({
   title,
@@ -62,15 +81,7 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   // With widgets behind it the sheet is solid: a player or a bright panel would show through.
   const overWidgets = runtime.use(s => !!s.panel?.open || !!s.media);
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(anim, {
-      toValue: 1,
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [anim]);
+  const anim = useArrival();
   const Body = scroll ? ScrollView : View;
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -85,7 +96,7 @@ export function Sheet({
             borderColor: t.panelBorder,
             paddingBottom: insets.bottom + 8,
             opacity: anim,
-            transform: [{translateY: anim.interpolate({inputRange: [0, 1], outputRange: [48, 0]})}],
+            transform: [{translateY: anim.interpolate({inputRange: [0, 1], outputRange: [full ? 44 : 120, 0]})}],
           },
           full ? {top: 0, paddingTop: insets.top + 4, borderTopLeftRadius: 0, borderTopRightRadius: 0} : {maxHeight: '88%'},
         ]}>

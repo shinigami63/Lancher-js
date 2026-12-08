@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useMemo, useRef, useState} from 'react';
 import {Image, Pressable, StyleSheet, View} from 'react-native';
 import {useCategoryMap} from '../bootstrap';
 import {native} from '../native';
@@ -92,7 +92,13 @@ export function CategoriesManager() {
 }
 
 export function CategoryEditor({id}: {id: string | null}) {
-  const existing = launcher.use(s => s.categories.find(c => c.id === id));
+  const found = launcher.use(s => s.categories.find(c => c.id === id));
+  // Held on to, so a deleted category does not read "New category" while the screen eases out.
+  const last = useRef(found);
+  if (found) {
+    last.current = found;
+  }
+  const existing = last.current;
   const apps = runtime.use(s => s.apps);
   const catMap = useCategoryMap();
   const [name, setName] = useState(existing?.name ?? '');

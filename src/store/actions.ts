@@ -27,7 +27,7 @@ import {
 export const drawerProgress = new Animated.Value(0);
 
 export function openDrawer(focusSearch = false) {
-  runtime.set(s => ({drawerOpen: true, searchFocus: focusSearch ? s.searchFocus + 1 : s.searchFocus}));
+  runtime.set(s => ({drawerOpen: true, scrub: null, azView: false, searchFocus: focusSearch ? s.searchFocus + 1 : s.searchFocus}));
   if (launcher.get().settings.blurWallpaper) {
     native.setWallpaperBlur(70);
   }
@@ -42,7 +42,7 @@ export function openDrawer(focusSearch = false) {
 
 export function closeDrawer(animated = true) {
   Keyboard.dismiss();
-  runtime.set({drawerOpen: false});
+  runtime.set({drawerOpen: false, scrub: null});
   native.setWallpaperBlur(0);
   if (!animated) {
     drawerProgress.setValue(0);
@@ -54,6 +54,16 @@ export function closeDrawer(animated = true) {
     easing: Easing.bezier(0.3, 0.3, 0.2, 1),
     useNativeDriver: true,
   }).start();
+}
+
+/** The A–Z slider is on a letter: bring that part of the full list into view. */
+export function scrubTo(letter: string) {
+  const fresh = !runtime.get().drawerOpen;
+  if (fresh) {
+    openDrawer();
+  }
+  Keyboard.dismiss();
+  runtime.set({scrub: letter, scrubFresh: fresh, azView: true, showHidden: false});
 }
 
 export function goHome(animated = true) {

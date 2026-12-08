@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useContext, useEffect, useRef, useState} from 'react';
 import {Image, Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {useCategoryMap} from '../bootstrap';
 import {native} from '../native';
@@ -19,7 +19,7 @@ import {closeOverlay, launcher, openOverlay, Overlay, replaceOverlay, runtime, t
 import {useTheme} from '../theme';
 import type {Shortcut} from '../types';
 import {IconImage} from './AppIcon';
-import {Sheet, Txt} from './kit';
+import {Leaving, Sheet, Txt} from './kit';
 import {AppNotificationsView} from './Notifications';
 
 type MenuOverlay = Extract<Overlay, {type: 'appMenu'}>;
@@ -27,7 +27,14 @@ type MenuOverlay = Extract<Overlay, {type: 'appMenu'}>;
 export function AppMenu({o}: {o: MenuOverlay}) {
   const t = useTheme();
   const app = runtime.use(s => s.apps.find(a => a.key === o.key));
-  const state = launcher.use(s => s);
+  const current = launcher.use(s => s);
+  // While the menu eases out, its labels stay as they were.
+  const leaving = useContext(Leaving);
+  const kept = useRef(current);
+  if (!leaving) {
+    kept.current = current;
+  }
+  const state = kept.current;
   const catMap = useCategoryMap();
   const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);
   // While a reply is being typed, the menu shows only that chat.
