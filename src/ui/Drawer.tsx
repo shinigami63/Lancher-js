@@ -529,7 +529,7 @@ export function Drawer() {
                 getItemLayout={(_d, index) => ({length: rowH, offset: rowH * index, index})}
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={{paddingBottom: insets.bottom + 24}}
-                ListFooterComponent={<GlideRoom height={height * 0.42} />}
+                ListFooterComponent={GlideRoom}
                 showsVerticalScrollIndicator={false}
                 // The whole list stays drawn, so gliding through it never shows blanks.
                 initialNumToRender={12}
@@ -560,9 +560,10 @@ export function Drawer() {
 }
 
 /** Room below the last row during a slider visit, so every letter can come up to the same place. */
-function GlideRoom({height}: {height: number}) {
+function GlideRoom() {
   const on = runtime.use(s => s.azView);
-  return on ? <View style={{height}} /> : null;
+  const {height} = useWindowDimensions();
+  return on ? <View style={{height: height * 0.42}} /> : null;
 }
 
 const scrubState = (letter: string) => {
