@@ -2,6 +2,7 @@ import React, {useMemo, useState} from 'react';
 import {Image, Pressable, StyleSheet, View} from 'react-native';
 import {native} from '../native';
 import {labelOf, setCustomIcon} from '../store/actions';
+import {openPanel} from '../store/panel';
 import {closeOverlay, launcher, openOverlay, Overlay, replaceOverlay, runtime, toast, updateSettings} from '../store/store';
 import {useTheme} from '../theme';
 import {PALETTE, readableOn} from '../utils/colors';
@@ -213,9 +214,14 @@ export function HomeMenu() {
       native.openSystem('wallpaperPicker');
     }},
     {glyph: '🧩', label: 'Widgets', onPress: () => replaceOverlay({type: 'widgets'})},
+    {glyph: '▦', label: 'Widget panel', onPress: () => {
+      closeOverlay();
+      openPanel();
+    }},
     {glyph: '🎨', label: 'Look', onPress: () => replaceOverlay({type: 'settings', page: 'appearance'})},
     {glyph: '⌂', label: 'Home layout', onPress: () => replaceOverlay({type: 'settings', page: 'home'})},
     {glyph: '◈', label: 'Categories', onPress: () => replaceOverlay({type: 'categories'})},
+    {glyph: '👆', label: 'Gestures', onPress: () => replaceOverlay({type: 'settings', page: 'gestures'})},
     {glyph: '⚙', label: 'Settings', onPress: () => replaceOverlay({type: 'settings'})},
   ];
   return (
@@ -224,7 +230,7 @@ export function HomeMenu() {
         {items.map(i => (
           <Pressable key={i.label} onPress={i.onPress} style={({pressed}) => [styles.menuItem, {backgroundColor: pressed ? t.chipActive : t.chip}]}>
             <Txt size={24}>{i.glyph}</Txt>
-            <Txt size={13} dim style={styles.menuLabel}>
+            <Txt size={12} dim numberOfLines={2} style={styles.menuLabel}>
               {i.label}
             </Txt>
           </Pressable>
@@ -261,6 +267,7 @@ export function Welcome() {
       <Section title="How it works">
         <View style={styles.pad}>
           <Txt dim size={14} style={styles.tipLine}>↑  Swipe up for all apps, search and maths</Txt>
+          <Txt dim size={14} style={styles.tipLine}>←  Swipe sideways for your widget screen</Txt>
           <Txt dim size={14} style={styles.tipLine}>🎨  Find apps by icon colour or category</Txt>
           <Txt dim size={14} style={styles.tipLine}>✋  Long-press an app for options; drag it to move</Txt>
           <Txt dim size={14} style={styles.tipLine}>▦  Drop an app on another to make a folder</Txt>
@@ -287,9 +294,9 @@ const styles = StyleSheet.create({
   textIconRow: {flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14},
   textIcon: {width: 58, height: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center'},
   mt: {marginTop: 14},
-  menuGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: 10},
-  menuItem: {width: '31.5%', aspectRatio: 1.15, borderRadius: 20, alignItems: 'center', justifyContent: 'center'},
-  menuLabel: {marginTop: 6},
+  menuGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+  menuItem: {width: '22.8%', aspectRatio: 0.92, borderRadius: 20, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center'},
+  menuLabel: {marginTop: 6, textAlign: 'center'},
   welcomeText: {marginBottom: 4},
   tipLine: {marginBottom: 8},
 });

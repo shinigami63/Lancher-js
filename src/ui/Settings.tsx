@@ -408,6 +408,25 @@ function Gestures() {
         }
       },
     });
+  const {swipeLeft, swipeRight} = st.gestures;
+  const panelSwipe = swipeLeft.type === 'panel' ? 'left' : swipeRight.type === 'panel' ? 'right' : 'off';
+  const setPanelSwipe = (side: 'left' | 'right' | 'off') => {
+    if (side === 'off') {
+      const off = (g: GestureAction): GestureAction => (g.type === 'panel' ? {type: 'none'} : g);
+      updateSettings({gestures: {swipeLeft: off(swipeLeft), swipeRight: off(swipeRight)}});
+      return;
+    }
+    const [here, there] = side === 'left' ? [swipeLeft, swipeRight] : [swipeRight, swipeLeft];
+    // Whatever was on this swipe moves to the other one, if that one is free.
+    const other: GestureAction =
+      there.type === 'panel' || there.type === 'none' ? (here.type === 'panel' ? {type: 'none'} : here) : there;
+    updateSettings({
+      gestures:
+        side === 'left'
+          ? {swipeLeft: {type: 'panel'}, swipeRight: other}
+          : {swipeRight: {type: 'panel'}, swipeLeft: other},
+    });
+  };
   return (
     <>
       {!system.accessibility ? (
@@ -419,6 +438,19 @@ function Gestures() {
           />
         </Section>
       ) : null}
+      <Section title="Widget panel">
+        <SegmentRow
+          title="Open it with"
+          subtitle="A full screen of widgets, pulled in from the side"
+          options={[
+            {label: 'Swipe left', value: 'left'},
+            {label: 'Swipe right', value: 'right'},
+            {label: 'No swipe', value: 'off'},
+          ]}
+          value={panelSwipe}
+          onChange={setPanelSwipe}
+        />
+      </Section>
       <Section title="On the home screen">
         <Row title="Double-tap" subtitle={describe(st.gestures.doubleTap)} onPress={() => pick('doubleTap', 'Double-tap')} />
         <Row title="Swipe down" subtitle={describe(st.gestures.swipeDown)} onPress={() => pick('swipeDown', 'Swipe down')} />

@@ -1,0 +1,215 @@
+package com.lancher
+
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.WritableMap
+import com.facebook.react.uimanager.SimpleViewManager
+import com.facebook.react.uimanager.ThemedReactContext
+import com.facebook.react.uimanager.UIManagerHelper
+import com.facebook.react.uimanager.ViewManagerDelegate
+import com.facebook.react.uimanager.annotations.ReactProp
+import com.facebook.react.uimanager.events.Event
+import com.facebook.react.viewmanagers.LancherHtmlViewManagerDelegate
+import com.facebook.react.viewmanagers.LancherHtmlViewManagerInterface
+import org.json.JSONObject
+import kotlin.math.abs
+
+/**
+ * One custom widget (HTML made over the Claude bridge) in its own transparent WebView.
+ * It talks to the launcher only through LancherNative.post, never leaves its own page, and if
+ * its renderer dies the launcher carries on.
+ */
+class HtmlWidgetView(private val reactContext: ThemedReactContext) : FrameLayout(reactContext) {
+  var html = ""
+  /** JSON with the live values (media, theme, battery...) handed to the page. */
+  var feed = ""
+
+  private var web: WebView? = null
+  private var shownHtml: String? = null
+  private var ready = false
+
+  private inner class Bridge {
+    @JavascriptInterface
+    fun post(message: String) {
+      if (message.length <= 4000) this@HtmlWidgetView.post { emit(message) }
+    }
+  }
+
+  @SuppressLint("SetJavaScriptEnabled")
+  private fun create(): WebView {
+    val w = WebView(reactContext.currentActivity ?: reactContext)
+    w.setBackgroundColor(Color.TRANSPARENT)
+    w.overScrollMode = View.OVER_SCROLL_NEVER
+    w.isVerticalScrollBarEnabled = false
+    w.isHorizontalScrollBarEnabled = false
+    w.settings.javaScriptEnabled = true
+    w.settings.domStorageEnabled = true
+    w.settings.allowFileAccess = false
+    w.settings.allowContentAccess = false
+    w.settings.textZoom = 100
+    w.addJavascriptInterface(Bridge(), "LancherNative")
+    w.webViewClient = object : WebViewClient() {
+      override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+        // A tapped link opens outside; nothing else may replace the widget's page.
+        if (request.isForMainFrame && request.hasGesture()) {
+          emit(JSONObject().put("type", "open").put("url", request.url.toString()).toString())
+        }
+        return true
+      }
+
+      override fun onPageFinished(view: WebView, url: String?) {
+        ready = true
+        send()
+      }
+
+      override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        emit(JSONObject().put("type", "error").put("message", "The widget stopped (out of memory or crashed)").toString())
+        drop()
+        return true
+      }
+    }
+    w.webChromeClient = object : WebChromeClient() {
+      override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+        if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+          emit(JSONObject().put("type", "error").put("message", message.message().take(500)).toString())
+        }
+        return true
+      }
+    }
+    addView(w, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    return w
+  }
+
+  /** Called after React set the props. */
+  fun commit() {
+    if (html != shownHtml) {
+      try {
+        val w = web ?: create().also { web = it }
+        shownHtml = html
+        ready = false
+        w.loadDataWithBaseURL("https://widget.lancher.local/", html, "text/html", "utf-8", null)
+      } catch (_: Exception) {
+        // No WebView on this phone (or it is updating): leave the space empty.
+      }
+    } else {
+      send()
+    }
+  }
+
+  private fun send() {
+    if (ready && feed.isNotEmpty()) {
+      web?.evaluateJavascript("window.__lancher && window.__lancher($feed)", null)
+    }
+  }
+
+  fun drop() {
+    val w = web ?: return
+    web = null
+    ready = false
+    removeView(w)
+    w.destroy()
+  }
+
+  private var downX = 0f
+  private var downY = 0f
+  private val slop = ViewConfiguration.get(reactContext).scaledTouchSlop
+
+  // A sideways drag that starts on a widget is the widget's (sliders, swipe away); an up and
+  // down one is left free to scroll the widget panel.
+  override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+    when (ev.actionMasked) {
+      MotionEvent.ACTION_DOWN -> {
+        downX = ev.x
+        downY = ev.y
+      }
+      MotionEvent.ACTION_MOVE -> {
+        val dx = abs(ev.x - downX)
+        if (dx > slop / 2 && dx > abs(ev.y - downY)) parent?.requestDisallowInterceptTouchEvent(true)
+      }
+    }
+    return super.dispatchTouchEvent(ev)
+  }
+
+  // No animations or video work while the widget is out of sight (another app, panel closed).
+  override fun onVisibilityAggregated(isVisible: Boolean) {
+    super.onVisibilityAggregated(isVisible)
+    if (isVisible) web?.onResume() else web?.onPause()
+  }
+
+  // React Native lays out its own views only; lay out the native child ourselves.
+  private val measureAndLayout = Runnable {
+    measure(
+        MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+        MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+    layout(left, top, right, bottom)
+  }
+
+  override fun requestLayout() {
+    super.requestLayout()
+    post(measureAndLayout)
+  }
+
+  private fun emit(message: String) {
+    UIManagerHelper.getEventDispatcherForReactTag(reactContext, id)
+        ?.dispatchEvent(WidgetMessageEvent(UIManagerHelper.getSurfaceId(this), id, message))
+  }
+}
+
+private class WidgetMessageEvent(surfaceId: Int, viewTag: Int, private val message: String) :
+    Event<WidgetMessageEvent>(surfaceId, viewTag) {
+  override fun getEventName() = "topWidgetMessage"
+
+  override fun canCoalesce() = false
+
+  override fun getEventData(): WritableMap = Arguments.createMap().apply { putString("message", message) }
+}
+
+class LancherHtmlViewManager :
+    SimpleViewManager<HtmlWidgetView>(), LancherHtmlViewManagerInterface<HtmlWidgetView> {
+  private val delegate = LancherHtmlViewManagerDelegate(this)
+
+  override fun getDelegate(): ViewManagerDelegate<HtmlWidgetView> = delegate
+
+  override fun getName(): String = NAME
+
+  override fun createViewInstance(context: ThemedReactContext) = HtmlWidgetView(context)
+
+  @ReactProp(name = "html")
+  override fun setHtml(view: HtmlWidgetView, value: String?) {
+    view.html = value.orEmpty()
+  }
+
+  @ReactProp(name = "feed")
+  override fun setFeed(view: HtmlWidgetView, value: String?) {
+    view.feed = value.orEmpty()
+  }
+
+  override fun onAfterUpdateTransaction(view: HtmlWidgetView) {
+    super.onAfterUpdateTransaction(view)
+    view.commit()
+  }
+
+  override fun onDropViewInstance(view: HtmlWidgetView) {
+    view.drop()
+    super.onDropViewInstance(view)
+  }
+
+  override fun getExportedCustomDirectEventTypeConstants(): MutableMap<String, Any> =
+      mutableMapOf("topWidgetMessage" to mutableMapOf("registrationName" to "onWidgetMessage"))
+
+  companion object {
+    const val NAME = "LancherHtmlView"
+  }
+}

@@ -192,7 +192,7 @@ object NotificationHub {
     return ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
   }
 
-  private fun send(ctx: Context, pi: PendingIntent, fill: Intent?) {
+  fun send(ctx: Context, pi: PendingIntent, fill: Intent?) {
     pi.send(ctx, 0, fill, null, null, null, launchOptions(pi))
   }
 

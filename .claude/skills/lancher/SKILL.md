@@ -1,6 +1,6 @@
 ---
 name: lancher
-description: Use and control Lancher, the user's own Android home-screen launcher (package com.lancher, repo shinigami63/Lancher-js). Covers every feature (home screen, dock, drawer, search, categories, icon-colour search, folders, hidden apps, notifications with reply in the long-press menu, widgets, gestures, themes, wallpapers, backup, self-update, setting it as the default launcher) and the Claude bridge, which lets Claude read and rearrange the launcher from the phone's shell with `am broadcast`. Use this skill whenever the user mentions Lancher, "my launcher" or their home screen; wants apps, folders, the dock, categories, icons, the theme or the wallpaper on their phone arranged or changed; asks how to do something in Lancher; pastes a "Lancher bridge for Claude" setup message or token; or asks about updating Lancher or making it the default home app, even if they don't name Lancher.
+description: Use and control Lancher, the user's own Android home-screen launcher (package com.lancher, repo shinigami63/Lancher-js). Covers every feature (home screen, dock, drawer, search, categories, icon-colour search, folders, hidden apps, notifications with reply in the long-press menu, widgets, custom widgets Claude makes, the widget panel, the Now playing media player, gestures, themes, wallpapers, backup, self-update, setting it as the default launcher) and the Claude bridge, which lets Claude read and rearrange the launcher from the phone's shell with `am broadcast`. Use this skill whenever the user mentions Lancher, "my launcher" or their home screen; wants apps, folders, the dock, categories, icons, the theme or the wallpaper on their phone arranged or changed; wants a widget made or changed; asks how to do something in Lancher; pastes a "Lancher bridge for Claude" setup message or token; or asks about updating Lancher or making it the default home app, even if they don't name Lancher.
 ---
 
 # Lancher
@@ -14,8 +14,9 @@ There are two kinds of request, and they need different things:
 1. **"How do I…?"**: the user wants to do something themselves. Answer with exact taps, using
    the names on Lancher's screens. Read `references/features.md`, which describes every screen
    and feature. Keep the answer short and step by step: they are usually holding the phone.
-2. **"Do it for me"**: rearrange apps, make folders, sort categories, change the look and so on.
-   Use the Claude bridge (below). The full command reference is in `references/bridge.md`.
+2. **"Do it for me"**: rearrange apps, make folders, sort categories, change the look, make or
+   change widgets and so on. Use the Claude bridge (below). The full command reference is in
+   `references/bridge.md`; **read `references/widgets.md` before writing a widget.**
 
 When both would work, for example "put my shopping apps in a folder", doing it through the
 bridge is nicer, if you can run shell commands on the phone. If you can't, give the steps.
@@ -104,6 +105,9 @@ Broadcast completed: result=1, data="{"ok":true,…}"
 | A wallpaper | `set_wallpaper {url, target:"both"}` or `set_wallpaper_gradient {colors:[…], angle}` |
 | Hide or rename apps | `hide {apps:[…]}`, `rename_app {app, name}` (`name:null` restores) |
 | A custom icon | `set_icon {app, url}` or `set_icon {app, text:"🎧", bg:"#111827"}`; undo: `reset_icon` |
+| A new widget | read `references/widgets.md`, then `create_widget {name, html, position}` |
+| Change a widget | `get_widget`, then `update_widget {widget, edits:[…]}` |
+| Resize or move a widget | `update_widget {widget, height, width, position, index}` |
 | Gestures | `set_settings {patch:{gestures:{doubleTap:{type:"lock"}, swipeLeft:{type:"app", app:"<key>"}}}}` |
 | A backup before big changes | `export_layout`; restore with `import_layout {state}` |
 | Is there an update? | `check_update`; `install_update` (the user still taps Update on the phone) |
@@ -116,8 +120,9 @@ Settings keys and values, gesture types, colour names and more examples are in
 The bridge deliberately can't do these. Tell the user the taps (see `references/features.md`):
 
 - Turning the bridge on or off, or changing its token.
-- Adding a widget (Android shows its own picker): long-press empty home › Widgets › Add.
-  Removing one works through the bridge: `remove_widget {id}`.
+- Adding an Android app widget (Android shows its own picker): widget panel › ＋, or
+  long-press empty home › Widgets. Moving, resizing and removing work through the bridge, and
+  Claude can create its own custom widgets without any taps.
 - Permissions: notification access (badges and notifications in the app menu), the "Lancher
   gestures" accessibility switch (lock, recents, screenshot…), contacts (search), photos (for
   `set_wallpaper`/`set_icon` with a `path`), "Install unknown apps" (updates).
@@ -136,6 +141,7 @@ The bridge deliberately can't do these. Tell the user the taps (see `references/
 | No `data=` in the output, `result=0` | Lancher is not installed, or the package/action is misspelt |
 | Permission denial from `am` | Add `--user 0`, or run through Shizuku / adb |
 | `No app matches "…"` | Run `list_apps {filter:"…"}` and use the package name |
+| `am` prints nothing in Termux | Run it through Shizuku: `rish -c "am broadcast …" </dev/null` |
 | A command is unknown | Older build on the phone: run `help`, or update via Settings › Updates |
 
 ## Updating Lancher and setting it as default

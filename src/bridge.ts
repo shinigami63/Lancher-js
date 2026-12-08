@@ -24,14 +24,26 @@ import {
   setAppCategories,
   setCustomIcon,
   setHidden,
+  setWidgetPlace,
   updateCategory,
   updateFolder,
 } from './store/actions';
 import {createDefaultState} from './store/defaults';
+import {clampHeight, customKey, openPanel, panelItems, phoneKey, placeOnPanel} from './store/panel';
 import {deepMerge, launcher, normalizeState, runtime, toast, updateSettings} from './store/store';
-import type {AppInfo, Category} from './types';
+import type {AppInfo, Category, CustomWidget, WidgetEntry} from './types';
 import {checkForUpdate, installUpdate} from './updates';
 import {norm} from './utils/search';
+import {widgetShown} from './utils/widgetDoc';
+import {
+  addCustomWidget,
+  changeCustomWidget,
+  deleteCustomWidget,
+  MAX_HTML,
+  MAX_WIDGETS,
+  POSITIONS,
+  SHOW_WHEN,
+} from './widgets';
 
 type Args = Record<string, any>;
 type Result = {ok: boolean; [k: string]: unknown};
@@ -85,6 +97,94 @@ function resolveFolder(ref: unknown): string {
   return f.id;
 }
 
+function resolveCustomWidget(ref: unknown): CustomWidget {
+  const list = launcher.get().customWidgets;
+  const n = norm(String(ref ?? ''));
+  const w = list.find(x => x.id === ref) || list.find(x => norm(x.name) === n);
+  if (!w) {
+    throw new BridgeError(`No custom widget matches "${ref}". Use list_widgets.`);
+  }
+  return w;
+}
+
+function findPhoneWidget(ref: unknown): WidgetEntry | undefined {
+  const list = launcher.get().widgets;
+  const n = norm(String(ref ?? ''));
+  return list.find(x => String(x.id) === String(ref)) || list.find(x => norm(x.label) === n);
+}
+
+/** One of `allowed`, or an error naming them. */
+function oneOf<T extends string>(value: unknown, allowed: readonly T[], what: string): T {
+  if (!allowed.includes(value as T)) {
+    throw new BridgeError(`${what} must be one of: ${allowed.join(', ')}`);
+  }
+  return value as T;
+}
+
+function widgetHeight(value: unknown): number {
+  const h = Number(value);
+  if (!Number.isFinite(h)) {
+    throw new BridgeError('height must be a number (dp)');
+  }
+  return clampHeight(h);
+}
+
+function checkHtml(html: unknown): string {
+  if (typeof html !== 'string' || !html.trim()) {
+    throw new BridgeError('Give html');
+  }
+  if (html.length > MAX_HTML) {
+    throw new BridgeError(`html is too long (${html.length} characters, the limit is ${MAX_HTML})`);
+  }
+  return html;
+}
+
+/** The settings of a custom widget that are named in a command. */
+function widgetPatch(a: Args): Partial<Omit<CustomWidget, 'id' | 'name' | 'html'>> {
+  const patch: Partial<CustomWidget> = {};
+  if (a.height !== undefined) {
+    patch.height = widgetHeight(a.height);
+  }
+  if (a.position !== undefined) {
+    patch.position = oneOf(a.position, POSITIONS, 'position');
+  }
+  if (a.width !== undefined) {
+    patch.width = oneOf(a.width, ['full', 'half'] as const, 'width');
+  }
+  if (a.showWhen !== undefined) {
+    patch.showWhen = oneOf(a.showWhen, SHOW_WHEN, 'showWhen');
+  }
+  if (a.enabled !== undefined) {
+    patch.enabled = !!a.enabled;
+  }
+  return patch;
+}
+
+function describeWidget(w: CustomWidget) {
+  const r = runtime.get();
+  const errors = r.widgetErrors[w.id];
+  return {
+    id: w.id,
+    name: w.name,
+    position: w.position,
+    width: w.width,
+    height: w.height,
+    showWhen: w.showWhen,
+    enabled: w.enabled,
+    showingNow: widgetShown(w, r.media, !!r.system.charging, r.dismissedWidgets),
+    htmlLength: w.html.length,
+    ...(errors?.length ? {errors} : {}),
+  };
+}
+
+function describePhoneWidget(w: WidgetEntry) {
+  return {id: w.id, label: w.label, height: w.height, place: w.place ?? 'home', width: w.width ?? 'full'};
+}
+
+function panelNames() {
+  return panelItems(launcher.get()).map(i => (i.custom ? i.custom.name : i.phone.label));
+}
+
 function summary() {
   const s = launcher.get();
   const apps = runtime.get().apps;
@@ -109,7 +209,9 @@ function summary() {
     categories: s.categories.map(c => ({id: c.id, name: c.name, emoji: c.emoji, color: c.color, keywords: c.keywords})),
     hidden: s.hidden.map(name),
     renames: s.renames,
-    widgets: s.widgets.map(w => ({id: w.id, label: w.label, height: w.height})),
+    widgets: s.widgets.map(describePhoneWidget),
+    customWidgets: s.customWidgets.map(describeWidget),
+    widgetPanel: panelNames(),
     appCount: apps.length,
     version: runtime.get().build,
   };
@@ -127,7 +229,11 @@ const HELP = {
     'delete_category {category}', 'assign_category {apps, category}', 'unassign_category {apps, category}',
     'set_app_categories {app, categories:[...]|null}'],
   look: ['set_settings {patch:{...}} (any settings key, see get_state)', 'set_wallpaper {url|path, target?:"home"|"lock"|"both"}',
-    'set_wallpaper_gradient {colors:["#hex",...], angle?, target?}', 'remove_widget {id}'],
+    'set_wallpaper_gradient {colors:["#hex",...], angle?, target?}'],
+  widgets: ['list_widgets', 'get_widget {widget} (its html and any errors)',
+    'create_widget {name, html, height?, position?:"top"|"bottom"|"panel", width?:"full"|"half", showWhen?:"always"|"media"|"playing"|"charging", enabled?}',
+    'update_widget {widget, name?, html? | edits?:[{find,replace}], height?, position?, width?, showWhen?, enabled?, index? (place on the panel)}; for an app widget: {widget:id, position:"home"|"panel", height?, width?, index?}',
+    'delete_widget {widget} (custom)', 'remove_widget {id} (app widget)', 'open_panel'],
   backup: ['export_layout', 'import_layout {state}'],
   updates: ['check_update', 'install_update (Android may ask the user to confirm on screen)'],
   notes: 'App refs accept a name ("WhatsApp"), package (com.whatsapp) or key. Home index = row * columns + col.',
@@ -143,7 +249,7 @@ export async function handleBridgeCommand(raw: string): Promise<Result> {
   }
   try {
     const out = await run(String(a.cmd ?? 'help'), a);
-    if (a.cmd && !['help', 'ping', 'get_state', 'list_apps', 'get_app', 'export_layout', 'list_icon_packs', 'list_widget_providers', 'check_update'].includes(a.cmd)) {
+    if (a.cmd && !['help', 'ping', 'get_state', 'list_apps', 'get_app', 'export_layout', 'list_icon_packs', 'list_widget_providers', 'list_widgets', 'get_widget', 'check_update'].includes(a.cmd)) {
       toast(`Claude: ${String(a.cmd).replace(/_/g, ' ')}`);
     }
     return {ok: true, ...out};
@@ -378,6 +484,95 @@ async function run(cmd: string, a: Args): Promise<Record<string, unknown>> {
     case 'remove_widget':
       removeWidgetEntry(Number(a.id));
       return {};
+    case 'list_widgets': {
+      const s = launcher.get();
+      return {custom: s.customWidgets.map(describeWidget), app: s.widgets.map(describePhoneWidget), panel: panelNames()};
+    }
+    case 'get_widget': {
+      const w = resolveCustomWidget(a.widget ?? a.id ?? a.name);
+      return {widget: {...describeWidget(w), html: w.html}};
+    }
+    case 'create_widget': {
+      const name = String(a.name ?? '').trim();
+      if (!name) {
+        throw new BridgeError('Give name');
+      }
+      const list = launcher.get().customWidgets;
+      if (list.some(w => norm(w.name) === norm(name))) {
+        throw new BridgeError(`A widget called "${name}" already exists. Use update_widget.`);
+      }
+      if (list.length >= MAX_WIDGETS) {
+        throw new BridgeError(`There are already ${MAX_WIDGETS} custom widgets. Delete one first.`);
+      }
+      const w = addCustomWidget({
+        height: 140,
+        position: 'bottom',
+        width: 'full',
+        showWhen: 'always',
+        enabled: true,
+        ...widgetPatch(a),
+        name,
+        html: checkHtml(a.html),
+      });
+      return {widget: describeWidget(w)};
+    }
+    case 'update_widget': {
+      const ref = a.widget ?? a.id;
+      const phone = findPhoneWidget(ref);
+      if (phone) {
+        if (a.height !== undefined || a.width !== undefined) {
+          const height = a.height === undefined ? phone.height : widgetHeight(a.height);
+          const width = a.width === undefined ? phone.width : oneOf(a.width, ['full', 'half'] as const, 'width');
+          launcher.set(s => ({widgets: s.widgets.map(w => (w.id === phone.id ? {...w, height, width} : w))}));
+        }
+        if (a.position !== undefined) {
+          const p = oneOf(a.position, ['home', 'top', 'bottom', 'panel'] as const, 'position');
+          const place = p === 'panel' ? 'panel' : 'home';
+          if (place !== (phone.place ?? 'home')) {
+            setWidgetPlace(phone.id, place);
+          }
+        }
+        if (a.index !== undefined) {
+          placeOnPanel(phoneKey(phone.id), Number(a.index));
+        }
+        return {widget: describePhoneWidget(launcher.get().widgets.find(w => w.id === phone.id)!)};
+      }
+      const current = resolveCustomWidget(ref);
+      const patch: Partial<CustomWidget> = widgetPatch(a);
+      if (a.name !== undefined) {
+        const name = String(a.name).trim();
+        if (!name || launcher.get().customWidgets.some(w => w.id !== current.id && norm(w.name) === norm(name))) {
+          throw new BridgeError('Give a name no other widget has');
+        }
+        patch.name = name;
+      }
+      if (a.html !== undefined) {
+        patch.html = checkHtml(a.html);
+      } else if (a.edits !== undefined) {
+        let html = current.html;
+        for (const e of Array.isArray(a.edits) ? a.edits : [a.edits]) {
+          const find = String(e?.find ?? '');
+          const count = find ? html.split(find).length - 1 : 0;
+          if (count !== 1) {
+            throw new BridgeError(`Edit not applied: "${find.slice(0, 80)}" must appear exactly once (found ${count})`);
+          }
+          html = html.replace(find, () => String(e.replace ?? ''));
+        }
+        patch.html = checkHtml(html);
+      }
+      changeCustomWidget(current.id, patch);
+      if (a.index !== undefined) {
+        placeOnPanel(customKey(current.id), Number(a.index));
+      }
+      return {widget: describeWidget(launcher.get().customWidgets.find(w => w.id === current.id)!)};
+    }
+    case 'delete_widget':
+      deleteCustomWidget(resolveCustomWidget(a.widget ?? a.id ?? a.name).id);
+      return {};
+    case 'open_panel':
+      goHome(false);
+      openPanel();
+      return {panel: panelNames()};
     case 'export_layout': {
       const s = launcher.get();
       return {state: {...s, settings: {...s.settings, bridge: {enabled: true, token: ''}}, usage: {}}};

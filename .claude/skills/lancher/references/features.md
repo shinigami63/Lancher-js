@@ -2,11 +2,11 @@
 
 Use this to answer "how do I…" questions. Give the user the exact names they will see on
 screen. Lancher's layout: a home screen (clock, widgets, app grid) with a dock at the bottom,
-and an app drawer that slides up over it.
+and an app drawer that slides up over it, plus a widget panel that slides in from the side.
 
 Contents: Home screen · Dock · App drawer · Search · Categories · Icon colours · The
 long-press menu · Notifications and reply · Folders · Hidden apps · Rename and icons ·
-Widgets · Gestures · Look · Settings pages · Backup · Updates · Default home app ·
+Widgets · Widget panel · Now playing · Gestures · Look · Settings pages · Backup · Updates · Default home app ·
 Permissions · Problems
 
 ## Home screen
@@ -18,8 +18,8 @@ Permissions · Problems
   a folder. Drag it to **✕ Remove** at the top to take it off (it stays in the drawer).
 - **Add an app:** open the drawer, long-press the app › **Add to home**. Lancher puts it in
   the first free cell. If the grid is full: Settings › Home screen › more rows or columns.
-- **Home screen menu:** long-press an empty spot › Wallpaper, Widgets, Look, Home layout,
-  Categories, Settings.
+- **Home screen menu:** long-press an empty spot › Wallpaper, Widgets, Widget panel,
+  Look, Home layout, Categories, Gestures, Settings.
 - **Press Home** while in Lancher: closes whatever is open and goes back to the home screen.
 
 ## Dock
@@ -121,16 +121,38 @@ From top to bottom:
 
 ## Widgets
 
-- Long-press empty home › **Widgets** › **＋ Add a widget**, pick one; Android may ask to allow
-  it. Widgets sit under the clock: swipe sideways between them.
-- In the same Widgets panel: Shorter / Taller, ◀ ▶ to reorder, ✕ to remove.
+- Long-press empty home › **Widgets**: add app widgets (**＋ Add an app widget**), resize,
+  reorder, remove, and move a widget between the home screen and the panel.
+- App widgets on the home screen sit under the clock: swipe sideways between them.
+- **Custom widgets** are made by Claude from the chat ("make me a widget that…"). Each can sit
+  under the clock, above the dock or on the panel, and be switched off or deleted here.
+
+## Widget panel
+
+- A full screen just for widgets. **Open:** swipe left on the home screen (or the side chosen in
+  Settings › Gestures › Widget panel), or home screen menu › **Widget panel**.
+- **Close:** swipe back, press Back or Home.
+- **＋** adds an app widget straight to the panel.
+- **Edit:** drag the round corner to resize (down for taller, sideways for half or full width),
+  **‹ ›** change the order, **⌂** sends it to the home screen, **✕** removes it. **Done** ends.
+
+## Now playing
+
+- A media player that appears above the dock whenever music, a podcast or a video is loaded in
+  a player: cover, title, seek bar, previous, play/pause, next.
+- Tap the cover or title to open the app. Swipe it sideways to put it away; it comes back the
+  next time something starts playing.
+- Move it (under clock, above dock, panel), make it shorter or taller, or switch it off in
+  home screen menu › Widgets.
+- Needs notification access (Settings › Notifications).
 
 ## Gestures (on the home screen)
 
-- Defaults: **double-tap** locks the screen, **swipe down** opens notifications, **swipe right**
-  opens search, swipe left does nothing. Swipe up always opens the drawer.
-- Change them in Settings › Gestures. Choices: nothing, lock, notifications, quick settings,
-  recents, drawer, search, settings, screenshot, power menu, or open an app.
+- Defaults: **double-tap** locks the screen, **swipe down** opens notifications, **swipe left**
+  opens the widget panel, **swipe right** opens search. Swipe up always opens the drawer.
+- Settings › Gestures › **Widget panel** picks the side (left, right or no swipe).
+- Change the others there too. Choices: nothing, lock, notifications, quick settings, recents,
+  drawer, search, widget panel, settings, screenshot, power menu, or open an app.
 - Lock, recents, screenshot, power menu (and on some phones notifications) need the
   **Lancher gestures** accessibility switch: Settings › Gestures shows the button for it.
 
@@ -191,7 +213,7 @@ update is ready.
 
 | For | Permission | Where |
 |---|---|---|
-| Badges, notifications in the app menu | Notification access | Settings › Notifications |
+| Badges, notifications in the app menu, Now playing | Notification access | Settings › Notifications |
 | Lock, recents, screenshot gestures | Accessibility: Lancher gestures | Settings › Gestures |
 | Contacts in search | Contacts | Settings › Search |
 | Claude using photos for wallpapers/icons | Photos | Settings › Claude bridge |
@@ -201,6 +223,7 @@ update is ready.
 
 | Problem | Fix |
 |---|---|
+| Now playing never shows | Give notification access, then play something |
 | Pressing Home opens another launcher | Set Lancher as the default home app (above) |
 | No notifications in the long-press menu | Give notification access; check Settings › Notifications switch |
 | A gesture does nothing | Turn on the Lancher gestures accessibility switch |

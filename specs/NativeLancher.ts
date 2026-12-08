@@ -51,6 +51,12 @@ export interface Spec extends TurboModule {
   openNotification(key: string): boolean;
   dismissNotification(key: string): boolean;
 
+  // ---- media (needs notification access) ----
+  /** {"media": {...} | null} for what is playing now; changes also arrive as "media" events. */
+  getMedia(): string;
+  /** playPause, play, pause, next, previous, seek (value in ms) or open. */
+  mediaControl(action: string, value: number): boolean;
+
   // ---- widgets ----
   getWidgetProviders(): Promise<string>;
   addWidget(provider: string): Promise<number>;

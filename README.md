@@ -12,6 +12,10 @@ the phone's shell.
   and reorder them, and move apps in or out by hand.
 - **Look:** Material You colours from your wallpaper, light, dark or AMOLED, glass panels, icon
   shapes and icon packs, fonts, grid size, gradient wallpapers.
+- **Widget panel:** swipe sideways for a full screen of widgets, app widgets and your own, each
+  half or full width and any height.
+- **Widgets made by Claude:** ask for one in the chat and it appears on your home screen or panel.
+  A **Now playing** media player is built in.
 - **Notifications in the app menu:** long-press an app to see its notifications, one card per
   chat with the recent messages. Reply from there, mark as read, dismiss, or tap to open the chat.
 - **Also:** hidden apps behind your fingerprint, rename apps, custom icons, app shortcuts,
@@ -99,5 +103,6 @@ lower build over a higher one, so to install a hand-made build over a GitHub one
 | `src/store/` | State: layout, settings, categories |
 | `src/utils/` | Search, calculator, categories, colours, weather |
 | `specs/` | Native module and widget view interfaces (codegen) |
-| `android/app/src/main/java/com/lancher/` | Kotlin: apps and icons, wallpaper, widgets, badges, gestures, bridge, updater |
+| `src/widgetTemplates/` | Built-in HTML widgets (Now playing) |
+| `android/app/src/main/java/com/lancher/` | Kotlin: apps and icons, wallpaper, widgets, badges, gestures, media, HTML widgets, bridge, updater |
 | `tools/lancher.sh` | Send a bridge command from the phone shell |

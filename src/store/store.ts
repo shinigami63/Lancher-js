@@ -4,6 +4,7 @@ import type {
   BuildInfo,
   LauncherState,
   MaterialColors,
+  MediaInfo,
   Settings,
   SystemInfo,
   UpdateState,
@@ -75,7 +76,29 @@ export function normalizeState(raw: unknown): LauncherState {
   merged.dock = fitArray(Array.isArray(merged.dock) ? merged.dock : [], s.dockCount);
   merged.hidden = Array.isArray(merged.hidden) ? merged.hidden : [];
   merged.widgets = Array.isArray(merged.widgets) ? merged.widgets : [];
+  merged.customWidgets = Array.isArray(merged.customWidgets)
+    ? merged.customWidgets
+        .filter(w => w && typeof w.id === 'string' && typeof w.html === 'string')
+        .map(w => (w.width ? w : {...w, width: 'full' as const}))
+    : [];
+  merged.panelOrder = Array.isArray(merged.panelOrder) ? merged.panelOrder.filter(x => typeof x === 'string') : [];
+  if (Number(raw.version ?? 1) < 2) {
+    addPanelGesture(s);
+  }
   return merged;
+}
+
+/** Version 2 brought the widget panel: give it a free sideways swipe, without taking one away. */
+function addPanelGesture(s: Settings) {
+  const g = s.gestures;
+  if (g.swipeLeft.type === 'panel' || g.swipeRight.type === 'panel') {
+    return;
+  }
+  if (g.swipeLeft.type === 'none') {
+    s.gestures = {...g, swipeLeft: {type: 'panel'}};
+  } else if (g.swipeRight.type === 'none') {
+    s.gestures = {...g, swipeRight: {type: 'panel'}};
+  }
 }
 
 function loadInitial(): LauncherState {
@@ -128,7 +151,7 @@ export type Overlay =
   | {type: 'appPicker'; title: string; multi?: boolean; selected?: string[]; onDone: (keys: string[]) => void}
   | {type: 'iconEditor'; key: string}
   | {type: 'widgets'}
-  | {type: 'widgetPicker'}
+  | {type: 'widgetPicker'; target?: 'panel'}
   | {type: 'homeMenu'}
   | {type: 'welcome'};
 
@@ -136,10 +159,18 @@ export interface Runtime {
   apps: AppInfo[];
   appsLoaded: boolean;
   badges: Record<string, number>;
+  media: MediaInfo | null;
+  /** Custom widgets that hid themselves, until what shows them happens again. */
+  dismissedWidgets: string[];
+  /** The latest errors each custom widget reported, for fixing it over the bridge. */
+  widgetErrors: Record<string, string[]>;
   material: MaterialColors;
   system: SystemInfo;
   overlays: Overlay[];
   drawerOpen: boolean;
+  /** The widget panel: null until first used, then kept (hidden when closed) so it reopens at once. */
+  panel: {side: 'left' | 'right'; open: boolean; shown: boolean} | null;
+  panelEdit: boolean;
   searchFocus: number;
   homeEpoch: number;
   toast: {text: string; id: number} | null;
@@ -154,10 +185,15 @@ export const runtime = createStore<Runtime>({
   apps: [],
   appsLoaded: false,
   badges: {},
+  media: null,
+  dismissedWidgets: [],
+  widgetErrors: {},
   material: {},
   system: {},
   overlays: [],
   drawerOpen: false,
+  panel: null,
+  panelEdit: false,
   searchFocus: 0,
   homeEpoch: 0,
   toast: null,

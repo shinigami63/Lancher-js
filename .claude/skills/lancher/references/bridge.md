@@ -5,7 +5,7 @@ Every command is one JSON object with a `cmd` field, sent as shown in SKILL.md. 
 the installed version's own list, so trust it over this file if they differ.
 
 Contents: Referring to things · Commands (Reading, Apps, Home and dock, Folders, Categories,
-Look and layout, Settings keys, Backup, Updates) · Examples · Notes
+Look and layout, Settings keys, Widgets, Backup, Updates) · Examples · Notes
 
 ## Referring to things
 
@@ -88,7 +88,6 @@ hand, by you or by Claude, always wins over the automatic one.
 | `set_settings` (alias `set_layout`) | `patch: {...}` with any settings below. Nested objects merge. |
 | `set_wallpaper` | `url` or `path`, `target?: "home" \| "lock" \| "both"` (default `home`) |
 | `set_wallpaper_gradient` | `colors: ["#hex", ...]`, `angle?` (degrees, default 135), `target?` |
-| `remove_widget` | `id` (from `get_state`) |
 
 Settings keys:
 
@@ -115,9 +114,25 @@ Settings keys:
 | `webEngine` | `google duckduckgo bing brave` |
 
 Gesture types: `none lock notifications quickSettings recents drawer search settings screenshot
-powerMenu app`.
+powerMenu panel app`.
+
+`panel` is the widget panel; give it to `swipeLeft` or `swipeRight`.
 
 The bridge's own settings (on/off, token) cannot be changed through the bridge.
+
+### Widgets and the widget panel
+
+| Command | Arguments |
+|---|---|
+| `list_widgets` | |
+| `get_widget` | `widget` (name or id): its `html` and any errors |
+| `create_widget` | `name`, `html`, `height?`, `position?: "top" \| "bottom" \| "panel"`, `width?: "full" \| "half"`, `showWhen?: "always" \| "media" \| "playing" \| "charging"`, `enabled?` |
+| `update_widget` | `widget`, any of the above or `edits: [{find, replace}]`, `index?` (panel order). Also moves and resizes app widgets. |
+| `delete_widget` | `widget` (custom) |
+| `remove_widget` | `id` (app widget, from `get_state`) |
+| `open_panel` | |
+
+How to write a widget's HTML, with the `window.lancher` API and an example: [widgets.md](references/widgets.md).
 
 ### Backup
 

@@ -62,6 +62,7 @@ export type GestureActionType =
   | 'settings'
   | 'screenshot'
   | 'powerMenu'
+  | 'panel'
   | 'app';
 
 export interface GestureAction {
@@ -137,11 +138,56 @@ export interface UsageStat {
   hours: number[];
 }
 
+/** Where a phone widget lives: under the clock, or in the swipe-in widget panel. */
+export type WidgetPlace = 'home' | 'panel';
+/** Width in the widget panel: the whole row, or two side by side. */
+export type WidgetWidth = 'full' | 'half';
+
 export interface WidgetEntry {
   id: number;
   provider: string;
   label: string;
   height: number;
+  /** Missing means home. */
+  place?: WidgetPlace;
+  width?: WidgetWidth;
+}
+
+/** What is playing on the phone right now (or was paused a few minutes ago). */
+export interface MediaInfo {
+  pkg: string;
+  app: string;
+  title: string;
+  artist: string;
+  /** Cover picture as a data: or https: URL, "" if the player gave none. */
+  art: string;
+  playing: boolean;
+  /** Position in ms as of `updatedAt` (epoch ms). */
+  position: number;
+  duration: number;
+  updatedAt: number;
+  speed: number;
+  canPrevious: boolean;
+  canNext: boolean;
+  canSeek: boolean;
+}
+
+export type WidgetShowWhen = 'always' | 'media' | 'playing' | 'charging';
+export type WidgetPosition = 'top' | 'bottom' | 'panel';
+
+/** A widget written in HTML, made and edited over the Claude bridge. */
+export interface CustomWidget {
+  id: string;
+  name: string;
+  html: string;
+  /** Height in dp. */
+  height: number;
+  /** Home screen under the clock, home screen above the dock, or in the widget panel. */
+  position: WidgetPosition;
+  /** Used in the widget panel; on the home screen widgets are full width. */
+  width: WidgetWidth;
+  showWhen: WidgetShowWhen;
+  enabled: boolean;
 }
 
 export interface LauncherState {
@@ -159,6 +205,9 @@ export interface LauncherState {
   customIcons: Record<string, CustomIcon>;
   usage: Record<string, UsageStat>;
   widgets: WidgetEntry[];
+  customWidgets: CustomWidget[];
+  /** Order of the widget panel: "c:<custom id>" and "w:<phone widget id>". */
+  panelOrder: string[];
 }
 
 export interface Shortcut {

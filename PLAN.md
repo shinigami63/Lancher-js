@@ -90,6 +90,8 @@ Lets Claude (through your phone connector's shell) read and change the launcher.
       chats show who said what), reply from the menu through the app's own reply box, the app's
       buttons ("Mark as read"), dismiss, clear all, tap to open the chat
 - [x] Widgets: add real Android widgets under the clock, resize, reorder, swipe between them
+- [x] Widget panel: a full screen of widgets, swipe sideways, half or full width, any height
+- [x] Custom HTML widgets made by Claude over the bridge, with a built-in Now playing media player
 
 ## Smart extras added along the way
 - Suggested apps at the top of the drawer, based on what you open at this time of day
