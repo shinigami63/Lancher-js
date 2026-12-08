@@ -14,6 +14,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import PullView from '../../specs/LancherPullViewNativeComponent';
 import {useCategoryMap} from '../bootstrap';
 import {native} from '../native';
 import {closeDrawer, drawerProgress, launch, openDrawer} from '../store/actions';
@@ -62,7 +63,6 @@ export function Drawer() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const listRef = useRef<FlatList<AppInfo[]>>(null);
-  const scrollY = useRef(0);
 
   const cols = settings.drawerColumns;
   const iconSize = Math.round(settings.iconSize * (cols >= 5 ? 0.86 : 0.95));
@@ -170,27 +170,25 @@ export function Drawer() {
     return out;
   }, [listed, settings.drawerSort, category, color, searching, renames, cols]);
 
-  // ------------------------------------------------------ pull down to close
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponderCapture: (_e, g) =>
-          scrollY.current <= 2 && g.dy > 14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.3,
-        onPanResponderGrant: () => Keyboard.dismiss(),
-        onPanResponderMove: (_e, g) => {
-          drawerProgress.setValue(Math.max(0, Math.min(1, 1 - g.dy / (height * 0.6))));
-        },
-        onPanResponderRelease: (_e, g) => {
-          if (g.dy > height * 0.14 || g.vy > 0.4) {
-            closeDrawer();
-          } else {
-            openDrawer();
-          }
-        },
-        onPanResponderTerminate: () => openDrawer(),
-      }),
-    [height],
-  );
+  // ------------------------------------------------------ swipe down to close
+  // PullView (native) takes a downward swipe when nothing under the finger can scroll up: the
+  // list at its top, the search bar, the chips. The drawer follows the finger.
+  const pulling = useRef(false);
+  const onPull = (dy: number) => {
+    if (!pulling.current) {
+      pulling.current = true;
+      Keyboard.dismiss();
+    }
+    drawerProgress.setValue(Math.max(0, Math.min(1, 1 - dy / (height * 0.75))));
+  };
+  const onPullEnd = (dy: number, vy: number) => {
+    pulling.current = false;
+    if (dy > height * 0.12 || (vy > 0.35 && dy > 8)) {
+      closeDrawer();
+    } else {
+      openDrawer();
+    }
+  };
 
   const submit = () => {
     if (results[0]) {
@@ -262,231 +260,233 @@ export function Drawer() {
   return (
     <Animated.View
       pointerEvents={open ? 'auto' : 'none'}
-      style={[StyleSheet.absoluteFill, styles.drawer, {backgroundColor: t.drawerBg, paddingTop: insets.top + 8}, drawerStyle]}
-      {...pan.panHandlers}>
-      {/* Search bar */}
-      <View style={styles.searchRow}>
-        <View style={[styles.search, {backgroundColor: t.field, borderColor: t.panelBorder}]}>
-          <Txt size={17} faint style={styles.searchIcon}>
-            ⌕
-          </Txt>
-          <TextInput
-            ref={inputRef}
-            value={query}
-            onChangeText={setQuery}
-            placeholder={showHidden ? 'Hidden apps' : 'Search apps, contacts, web, maths…'}
-            placeholderTextColor={t.textFaint}
-            selectionColor={t.accent}
-            cursorColor={t.accent}
-            style={[styles.searchInput, {color: t.text, fontFamily: t.font}]}
-            returnKeyType="go"
-            onSubmitEditing={submit}
-            autoCorrect={false}
-            autoCapitalize="none"
-          />
-          {query ? (
-            <Pressable hitSlop={10} onPress={() => setQuery('')}>
-              <Txt dim size={16}>
-                ✕
-              </Txt>
-            </Pressable>
-          ) : null}
-        </View>
-        <Pressable
-          onPress={() => {
-            native.haptic('tick');
-            setColorMode(m => !m);
-            if (colorMode) {
-              setColor(null);
-            }
-          }}
-          style={[styles.roundBtn, {backgroundColor: colorMode ? t.chipActive : t.field}]}>
-          <View style={styles.rainbow}>
-            {['#ef4444', '#facc15', '#22c55e', '#3b82f6'].map(c => (
-              <View key={c} style={[styles.rainbowDot, {backgroundColor: c}]} />
-            ))}
-          </View>
-        </Pressable>
-        <Pressable onPress={openMenu} style={[styles.roundBtn, {backgroundColor: t.field}]}>
-          <Txt size={20}>⋮</Txt>
-        </Pressable>
-      </View>
-
-      {/* Colour filter */}
-      {colorMode && !searching ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow} contentContainerStyle={styles.filterContent}>
-          {COLOR_FAMILIES.map(c => {
-            const active = color === c.id;
-            return (
-              <Pressable
-                key={c.id}
-                onPress={() => {
-                  native.haptic('tick');
-                  setColor(active ? null : c.id);
-                }}
-                style={[styles.colorWrap, active && {borderColor: t.text}]}>
-                <View style={[styles.colorDot, {backgroundColor: c.swatch, borderColor: t.panelBorder}]} />
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      ) : null}
-
-      {/* Categories */}
-      {!searching && !showHidden ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow} contentContainerStyle={styles.filterContent} keyboardShouldPersistTaps="handled">
-          <Chip label="All" active={!category} onPress={() => setCategory(null)} />
-          {visibleCats.map(c => (
-            <Chip
-              key={c.id}
-              label={`${c.emoji} ${c.name}  ${counts[c.id] ?? 0}`}
-              active={category === c.id}
-              color={c.color}
-              onPress={() => {
-                native.haptic('tick');
-                setCategory(category === c.id ? null : c.id);
-              }}
-              onLongPress={() => openOverlay({type: 'categoryEdit', id: c.id})}
+      style={[StyleSheet.absoluteFill, styles.drawer, {backgroundColor: t.drawerBg, paddingTop: insets.top + 8}, drawerStyle]}>
+      <PullView
+        style={styles.pull}
+        pullEnabled={open}
+        ignoreRight={letters.length > 1 ? 30 : 0}
+        onPull={e => onPull(e.nativeEvent.dy)}
+        onPullEnd={e => onPullEnd(e.nativeEvent.dy, e.nativeEvent.vy)}>
+        {/* Search bar */}
+        <View style={styles.searchRow}>
+          <View style={[styles.search, {backgroundColor: t.field, borderColor: t.panelBorder}]}>
+            <Txt size={17} faint style={styles.searchIcon}>
+              ⌕
+            </Txt>
+            <TextInput
+              ref={inputRef}
+              value={query}
+              onChangeText={setQuery}
+              placeholder={showHidden ? 'Hidden apps' : 'Search apps, contacts, web, maths…'}
+              placeholderTextColor={t.textFaint}
+              selectionColor={t.accent}
+              cursorColor={t.accent}
+              style={[styles.searchInput, {color: t.text, fontFamily: t.font}]}
+              returnKeyType="go"
+              onSubmitEditing={submit}
+              autoCorrect={false}
+              autoCapitalize="none"
             />
-          ))}
-          <Chip label="＋ Edit" onPress={() => openOverlay({type: 'categories'})} />
-        </ScrollView>
-      ) : null}
-
-      {showHidden ? (
-        <View style={styles.hiddenBar}>
-          <Txt dim>Hidden apps · long-press to unhide</Txt>
-          <Pressable onPress={() => runtime.set({showHidden: false})}>
-            <Txt color={t.accent}>Done</Txt>
-          </Pressable>
-        </View>
-      ) : null}
-
-      {searching ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.results}>
-          {calc ? (
-            <Pressable
-              onPress={() => {
-                toast(`= ${calc}`);
-              }}
-              style={[styles.calc, {backgroundColor: t.chipActive}]}>
-              <Txt dim size={14}>
-                {query.trim()}
-              </Txt>
-              <Txt size={30} weight="strong" selectable>
-                = {calc}
-              </Txt>
-            </Pressable>
-          ) : null}
-          {results.length ? (
-            <View style={styles.resultGrid}>{results.map(a => renderIcon(a))}</View>
-          ) : null}
-          {contacts.length ? (
-            <View style={styles.block}>
-              <Txt size={13} color={t.accent} weight="strong" style={styles.blockTitle}>
-                CONTACTS
-              </Txt>
-              {contacts.map(c => (
-                <View key={c.id} style={[styles.contact, {borderColor: t.divider}]}>
-                  {c.photo ? (
-                    <Image source={{uri: c.photo}} style={styles.avatar} />
-                  ) : (
-                    <View style={[styles.avatar, {backgroundColor: rgba(t.accent, 0.3)}]}>
-                      <Txt weight="strong">{c.name.charAt(0)}</Txt>
-                    </View>
-                  )}
-                  <View style={styles.flex}>
-                    <Txt>{c.name}</Txt>
-                    <Txt dim size={13}>
-                      {c.number}
-                    </Txt>
-                  </View>
-                  <Pressable hitSlop={6} onPress={() => native.openUrl(`tel:${c.number}`)} style={[styles.contactBtn, {backgroundColor: t.field}]}>
-                    <Txt>📞</Txt>
-                  </Pressable>
-                  <Pressable hitSlop={6} onPress={() => native.openUrl(`smsto:${c.number}`)} style={[styles.contactBtn, {backgroundColor: t.field}]}>
-                    <Txt>💬</Txt>
-                  </Pressable>
-                  <Pressable
-                    hitSlop={6}
-                    onPress={() => native.openUrl(`https://wa.me/${c.number.replace(/[^0-9]/g, '')}`)}
-                    style={[styles.contactBtn, {backgroundColor: t.field}]}>
-                    <Txt>🟢</Txt>
-                  </Pressable>
-                </View>
+            {query ? (
+              <Pressable hitSlop={10} onPress={() => setQuery('')}>
+                <Txt dim size={16}>
+                  ✕
+                </Txt>
+              </Pressable>
+            ) : null}
+          </View>
+          <Pressable
+            onPress={() => {
+              native.haptic('tick');
+              setColorMode(m => !m);
+              if (colorMode) {
+                setColor(null);
+              }
+            }}
+            style={[styles.roundBtn, {backgroundColor: colorMode ? t.chipActive : t.field}]}>
+            <View style={styles.rainbow}>
+              {['#ef4444', '#facc15', '#22c55e', '#3b82f6'].map(c => (
+                <View key={c} style={[styles.rainbowDot, {backgroundColor: c}]} />
               ))}
             </View>
-          ) : null}
-          {settingHits.length ? (
+          </Pressable>
+          <Pressable onPress={openMenu} style={[styles.roundBtn, {backgroundColor: t.field}]}>
+            <Txt size={20}>⋮</Txt>
+          </Pressable>
+        </View>
+
+        {/* Colour filter */}
+        {colorMode && !searching ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow} contentContainerStyle={styles.filterContent}>
+            {COLOR_FAMILIES.map(c => {
+              const active = color === c.id;
+              return (
+                <Pressable
+                  key={c.id}
+                  onPress={() => {
+                    native.haptic('tick');
+                    setColor(active ? null : c.id);
+                  }}
+                  style={[styles.colorWrap, active && {borderColor: t.text}]}>
+                  <View style={[styles.colorDot, {backgroundColor: c.swatch, borderColor: t.panelBorder}]} />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
+        {/* Categories */}
+        {!searching && !showHidden ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow} contentContainerStyle={styles.filterContent} keyboardShouldPersistTaps="handled">
+            <Chip label="All" active={!category} onPress={() => setCategory(null)} />
+            {visibleCats.map(c => (
+              <Chip
+                key={c.id}
+                label={`${c.emoji} ${c.name}  ${counts[c.id] ?? 0}`}
+                active={category === c.id}
+                color={c.color}
+                onPress={() => {
+                  native.haptic('tick');
+                  setCategory(category === c.id ? null : c.id);
+                }}
+                onLongPress={() => openOverlay({type: 'categoryEdit', id: c.id})}
+              />
+            ))}
+            <Chip label="＋ Edit" onPress={() => openOverlay({type: 'categories'})} />
+          </ScrollView>
+        ) : null}
+
+        {showHidden ? (
+          <View style={styles.hiddenBar}>
+            <Txt dim>Hidden apps · long-press to unhide</Txt>
+            <Pressable onPress={() => runtime.set({showHidden: false})}>
+              <Txt color={t.accent}>Done</Txt>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {searching ? (
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.results}>
+            {calc ? (
+              <Pressable
+                onPress={() => {
+                  toast(`= ${calc}`);
+                }}
+                style={[styles.calc, {backgroundColor: t.chipActive}]}>
+                <Txt dim size={14}>
+                  {query.trim()}
+                </Txt>
+                <Txt size={30} weight="strong" selectable>
+                  = {calc}
+                </Txt>
+              </Pressable>
+            ) : null}
+            {results.length ? (
+              <View style={styles.resultGrid}>{results.map(a => renderIcon(a))}</View>
+            ) : null}
+            {contacts.length ? (
+              <View style={styles.block}>
+                <Txt size={13} color={t.accent} weight="strong" style={styles.blockTitle}>
+                  CONTACTS
+                </Txt>
+                {contacts.map(c => (
+                  <View key={c.id} style={[styles.contact, {borderColor: t.divider}]}>
+                    {c.photo ? (
+                      <Image source={{uri: c.photo}} style={styles.avatar} />
+                    ) : (
+                      <View style={[styles.avatar, {backgroundColor: rgba(t.accent, 0.3)}]}>
+                        <Txt weight="strong">{c.name.charAt(0)}</Txt>
+                      </View>
+                    )}
+                    <View style={styles.flex}>
+                      <Txt>{c.name}</Txt>
+                      <Txt dim size={13}>
+                        {c.number}
+                      </Txt>
+                    </View>
+                    <Pressable hitSlop={6} onPress={() => native.openUrl(`tel:${c.number}`)} style={[styles.contactBtn, {backgroundColor: t.field}]}>
+                      <Txt>📞</Txt>
+                    </Pressable>
+                    <Pressable hitSlop={6} onPress={() => native.openUrl(`smsto:${c.number}`)} style={[styles.contactBtn, {backgroundColor: t.field}]}>
+                      <Txt>💬</Txt>
+                    </Pressable>
+                    <Pressable
+                      hitSlop={6}
+                      onPress={() => native.openUrl(`https://wa.me/${c.number.replace(/[^0-9]/g, '')}`)}
+                      style={[styles.contactBtn, {backgroundColor: t.field}]}>
+                      <Txt>🟢</Txt>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            {settingHits.length ? (
+              <View style={styles.block}>
+                <Txt size={13} color={t.accent} weight="strong" style={styles.blockTitle}>
+                  SETTINGS
+                </Txt>
+                {settingHits.map(s => (
+                  <Pressable key={s.kind} onPress={() => native.openSystem(s.kind)} style={[styles.webRow, {backgroundColor: t.chip}]}>
+                    <Txt>⚙  {s.label}</Txt>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             <View style={styles.block}>
-              <Txt size={13} color={t.accent} weight="strong" style={styles.blockTitle}>
-                SETTINGS
-              </Txt>
-              {settingHits.map(s => (
-                <Pressable key={s.kind} onPress={() => native.openSystem(s.kind)} style={[styles.webRow, {backgroundColor: t.chip}]}>
-                  <Txt>⚙  {s.label}</Txt>
+              {web.map(w => (
+                <Pressable key={w.url} onPress={() => native.openUrl(w.url)} style={[styles.webRow, {backgroundColor: t.chip}]}>
+                  <Txt numberOfLines={1}>🌐  {w.label}</Txt>
                 </Pressable>
               ))}
             </View>
-          ) : null}
-          <View style={styles.block}>
-            {web.map(w => (
-              <Pressable key={w.url} onPress={() => native.openUrl(w.url)} style={[styles.webRow, {backgroundColor: t.chip}]}>
-                <Txt numberOfLines={1}>🌐  {w.label}</Txt>
+            {settings.searchContacts === false && query.trim().length >= 2 && !results.length ? (
+              <Pressable
+                onPress={async () => {
+                  const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CONTACTS);
+                  if (r === 'granted') {
+                    updateSettings({searchContacts: true});
+                  }
+                }}>
+                <Txt faint size={13} style={styles.tip}>
+                  Tip: tap here to also search your contacts.
+                </Txt>
               </Pressable>
-            ))}
-          </View>
-          {settings.searchContacts === false && query.trim().length >= 2 && !results.length ? (
-            <Pressable
-              onPress={async () => {
-                const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CONTACTS);
-                if (r === 'granted') {
-                  updateSettings({searchContacts: true});
-                }
-              }}>
-              <Txt faint size={13} style={styles.tip}>
-                Tip: tap here to also search your contacts.
+            ) : null}
+          </ScrollView>
+        ) : (
+          <View style={styles.flex}>
+            {suggestions.length && !category && !color ? (
+              <View style={styles.suggest}>
+                <Txt size={13} faint style={styles.suggestTitle}>
+                  Suggested for now
+                </Txt>
+                <View style={styles.resultGrid}>{suggestions.map(a => renderIcon(a))}</View>
+                <View style={[styles.divider, {backgroundColor: t.divider}]} />
+              </View>
+            ) : null}
+            {!listed.length ? (
+              <Txt dim style={styles.empty}>
+                {color ? 'No apps in that colour here.' : category ? 'No apps in this category yet. Long-press an app > Categories to add one.' : 'Loading apps…'}
               </Txt>
-            </Pressable>
-          ) : null}
-        </ScrollView>
-      ) : (
-        <View style={styles.flex}>
-          {suggestions.length && !category && !color ? (
-            <View style={styles.suggest}>
-              <Txt size={13} faint style={styles.suggestTitle}>
-                Suggested for now
-              </Txt>
-              <View style={styles.resultGrid}>{suggestions.map(a => renderIcon(a))}</View>
-              <View style={[styles.divider, {backgroundColor: t.divider}]} />
+            ) : null}
+            <View style={styles.listWrap}>
+              <FlatList
+                ref={listRef}
+                data={rows}
+                keyExtractor={(r, i) => (r[0]?.key ?? '') + i}
+                renderItem={({item}) => <View style={styles.gridRow}>{item.map(a => renderIcon(a))}</View>}
+                getItemLayout={(_d, index) => ({length: rowH, offset: rowH * index, index})}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={{paddingBottom: insets.bottom + 24}}
+                showsVerticalScrollIndicator={false}
+                initialNumToRender={8}
+                windowSize={7}
+              />
+              {letters.length > 1 ? <LetterBar letters={letters} onPick={row => listRef.current?.scrollToIndex({index: row, animated: false})} /> : null}
             </View>
-          ) : null}
-          {!listed.length ? (
-            <Txt dim style={styles.empty}>
-              {color ? 'No apps in that colour here.' : category ? 'No apps in this category yet. Long-press an app > Categories to add one.' : 'Loading apps…'}
-            </Txt>
-          ) : null}
-          <View style={styles.listWrap}>
-            <FlatList
-              ref={listRef}
-              data={rows}
-              keyExtractor={(r, i) => (r[0]?.key ?? '') + i}
-              renderItem={({item}) => <View style={styles.gridRow}>{item.map(a => renderIcon(a))}</View>}
-              getItemLayout={(_d, index) => ({length: rowH, offset: rowH * index, index})}
-              onScroll={e => {
-                scrollY.current = e.nativeEvent.contentOffset.y;
-              }}
-              scrollEventThrottle={32}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{paddingBottom: insets.bottom + 24}}
-              showsVerticalScrollIndicator={false}
-              initialNumToRender={8}
-              windowSize={7}
-            />
-            {letters.length > 1 ? <LetterBar letters={letters} onPick={row => listRef.current?.scrollToIndex({index: row, animated: false})} /> : null}
           </View>
-        </View>
-      )}
+        )}
+      </PullView>
     </Animated.View>
   );
 }
@@ -556,6 +556,7 @@ function LetterBar({letters, onPick}: {letters: {letter: string; row: number}[];
 
 const styles = StyleSheet.create({
   drawer: {borderTopLeftRadius: 0, borderTopRightRadius: 0},
+  pull: {flex: 1},
   flex: {flex: 1},
   searchRow: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, marginBottom: 6},
   search: {

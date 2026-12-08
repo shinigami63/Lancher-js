@@ -6,7 +6,7 @@ favourites on the home screen, and the full icon grid in the swipe-up drawer.
 It's built to look good first: smooth animations, blurred glass panels and colours
 taken from your wallpaper.
 
-**Status:** every phase below is written and builds into an APK (version 0.3.0). Nothing has been
+**Status:** every phase below is written and builds into an APK (version 0.3.1). Nothing has been
 tried on a real phone yet, so each item is "built, needs testing". `[x]` means built.
 
 ---

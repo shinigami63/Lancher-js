@@ -91,6 +91,27 @@ it('opens the drawer and lists the apps', async () => {
   expect(text()).toContain('WhatsApp');
 });
 
+it('closes the drawer on a swipe down, but not on a small nudge', async () => {
+  const pull = () => root.root.find(n => typeof n.props.onPullEnd === 'function');
+  expect(runtime.get().drawerOpen).toBe(true);
+  await ReactTestRenderer.act(async () => {
+    pull().props.onPull({nativeEvent: {dy: 6, vy: 0}});
+    pull().props.onPullEnd({nativeEvent: {dy: 6, vy: 0.05}});
+    await flush();
+  });
+  expect(runtime.get().drawerOpen).toBe(true);
+  await ReactTestRenderer.act(async () => {
+    pull().props.onPull({nativeEvent: {dy: 40, vy: 0}});
+    pull().props.onPullEnd({nativeEvent: {dy: 60, vy: 0.9}});
+    await flush();
+  });
+  expect(runtime.get().drawerOpen).toBe(false);
+  await ReactTestRenderer.act(async () => {
+    openDrawer();
+    await flush();
+  });
+});
+
 const folderId = () => Object.keys(launcher.get().folders)[0];
 
 const overlays: [string, () => Overlay][] = [
