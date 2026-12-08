@@ -10,15 +10,3 @@ export function firstLetter(name: string): string {
 export function lettersOf(names: string[]): string[] {
   return [...new Set(names.map(firstLetter))].sort((a, b) => (a === '#' ? -1 : b === '#' ? 1 : a.localeCompare(b)));
 }
-
-/** For names already sorted A to Z: where in the list each letter begins. */
-export function letterStarts(names: string[]): Record<string, number> {
-  const out: Record<string, number> = {};
-  names.forEach((name, i) => {
-    const l = firstLetter(name);
-    if (out[l] === undefined) {
-      out[l] = i;
-    }
-  });
-  return out;
-}

@@ -1,7 +1,6 @@
-import React, {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {memo, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Animated,
-  FlatList,
   Image,
   Keyboard,
   PermissionsAndroid,
@@ -22,32 +21,20 @@ import {useTheme} from '../theme';
 import type {AppInfo, ColorFamily, Contact} from '../types';
 import {calculate} from '../utils/calc';
 import {COLOR_FAMILIES, rgba} from '../utils/colors';
-import {firstLetter, letterStarts, lettersOf} from '../utils/letters';
+import {lettersOf} from '../utils/letters';
 import {searchApps, searchSettings, suggestApps, webActions} from '../utils/search';
-import {AlphabetSlider} from './AlphabetSlider';
+import {AppGrid, AzStrip} from './AppGrid';
 import {AppIcon} from './AppIcon';
 import {Chip, Txt} from './kit';
-import {ScrubCell} from './ScrubCell';
-import {useListGlide} from './useListGlide';
-
-function chunk<T>(arr: T[], n: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < arr.length; i += n) {
-    out.push(arr.slice(i, i + n));
-  }
-  return out;
-}
 
 /** Rounded top of the drawer: seen while it moves, tucked above the screen once it is open. */
 const LID = 32;
 /** Left and right margin of the app grid. */
 const SIDE = 24;
 
-const rowKey = (row: AppInfo[], i: number) => (row[0]?.key ?? '') + i;
-
 /**
- * One app in the drawer. Its props only change when the app or the layout does, so opening the
- * drawer does not redraw a single icon.
+ * One app among the suggestions or the search results. Its props only change when the app or the
+ * layout does, so opening the drawer does not redraw it.
  */
 const GridIcon = memo(function GridIcon({
   app,
@@ -87,9 +74,7 @@ export function Drawer() {
   const searchFocus = runtime.use(s => s.searchFocus);
   const homeEpoch = runtime.use(s => s.homeEpoch);
   const settings = launcher.use(s => s.settings);
-  // Only true when the slider has to reorder the list, so using it never re-renders a list already A to Z.
-  const forcedAz = runtime.use(s => s.azView && launcher.get().settings.drawerSort !== 'az');
-  const sort = forcedAz ? 'az' : settings.drawerSort;
+  const sort = settings.drawerSort;
   const hidden = launcher.use(s => s.hidden);
   const categories = launcher.use(s => s.categories);
   const renames = launcher.use(s => s.renames);
@@ -102,9 +87,8 @@ export function Drawer() {
   const [colorMode, setColorMode] = useState(false);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const listRef = useRef<FlatList<AppInfo[]>>(null);
-  const listBox = useRef<React.ComponentRef<typeof View>>(null);
-  const listTop = useRef(0);
+  // Going up by one sends the grid back to the top and to its usual order.
+  const [resetToken, setResetToken] = useState(0);
   // The line the A–Z letters, and the apps of the chosen letter, are centred on: mid-way under the chips.
   const middle = (insets.top + 112 + height - insets.bottom) / 2;
 
@@ -125,7 +109,7 @@ export function Drawer() {
     setCategory(null);
     setColor(null);
     setColorMode(false);
-    listRef.current?.scrollToOffset({offset: 0, animated: false});
+    setResetToken(n => n + 1);
   }, [homeEpoch]);
 
   useEffect(() => {
@@ -182,8 +166,6 @@ export function Drawer() {
     return [...list].sort((a, b) => name(a).localeCompare(name(b), undefined, {sensitivity: 'base'}));
   }, [visible, category, color, catMap, sort, renames, usage]);
 
-  const rows = useMemo(() => chunk(listed, cols), [listed, cols]);
-
   const suggestions = useMemo(
     () => (settings.showSuggestions && !showHidden ? suggestApps(visible, usage, cols) : []),
     [settings.showSuggestions, showHidden, visible, usage, cols],
@@ -202,26 +184,11 @@ export function Drawer() {
   const web = searching ? webActions(query, settings.webEngine) : [];
 
   // ------------------------------------------------------------ A–Z slider
-  const letters = useMemo(() => lettersOf(visible.map(a => renames[a.key] ?? a.label)), [visible, renames]);
-  const starts = useMemo(() => letterStarts(listed.map(a => renames[a.key] ?? a.label)), [listed, renames]);
-
-  // The chosen letter's apps (up to three rows of them) come to rest centred on the same line as
-  // the letters, with the apps before and after around them.
-  const glide = useListGlide(listRef, position => {
-    const i = Math.round(position);
-    const first = starts[letters[i]] ?? 0;
-    const next = starts[letters[i + 1]] ?? listed.length;
-    const firstRow = Math.floor(first / cols);
-    const span = Math.min(3, Math.max(1, Math.floor((next - 1) / cols) - firstRow + 1));
-    return (firstRow + span / 2) * rowH - (middle - listTop.current);
-  });
-
-  useEffect(() => {
-    if (searching) {
-      glide.rewind();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searching]);
+  const alphabetical = useMemo(() => {
+    const name = (a: AppInfo) => renames[a.key] ?? a.label;
+    return [...visible].sort((a, b) => name(a).localeCompare(name(b), undefined, {sensitivity: 'base'}));
+  }, [visible, renames]);
+  const letters = useMemo(() => lettersOf(alphabetical.map(a => renames[a.key] ?? a.label)), [alphabetical, renames]);
 
   // The slider shows the whole list, so filters make way for it.
   const startScrub = () => {
@@ -229,27 +196,20 @@ export function Drawer() {
     setColor(null);
     setColorMode(false);
     Keyboard.dismiss();
-    listBox.current?.measureInWindow((_x, y) => {
-      listTop.current = y;
-    });
-    runtime.set({azView: true});
   };
 
-  // Back to the usual order once a slider visit is over and out of sight.
-  const stopGlide = glide.stop;
+  // Back to the usual order once the drawer is shut and out of sight.
+  const opened = useRef(false);
   useEffect(() => {
     if (open) {
+      opened.current = true;
       return;
     }
-    stopGlide();
-    const timer = setTimeout(() => {
-      if (runtime.get().azView) {
-        runtime.set({azView: false});
-        listRef.current?.scrollToOffset({offset: 0, animated: false});
-      }
-    }, 380);
+    if (!opened.current) {
+      return;
+    }
+    const timer = setTimeout(() => setResetToken(n => n + 1), 380);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   // ------------------------------------------------------ swipe down to close
@@ -320,30 +280,6 @@ export function Drawer() {
   const renderIcon = (a: AppInfo, w = cellW) => (
     <GridIcon key={a.key} app={a} size={iconSize} width={w} showLabel={settings.showLabels} area={searching ? 'search' : 'drawer'} />
   );
-
-  // Everything the list is given stays the same until the apps or the layout change.
-  const renderRow = useCallback(
-    ({item}: {item: AppInfo[]}) => (
-      <View style={[styles.gridRow, {height: rowH}]}>
-        {item.map(a => (
-          <ScrubCell key={a.key} letter={firstLetter(renames[a.key] ?? a.label)}>
-            <GridIcon app={a} size={iconSize} width={cellW} showLabel={settings.showLabels} area="drawer" />
-          </ScrubCell>
-        ))}
-      </View>
-    ),
-    [rowH, renames, iconSize, cellW, settings.showLabels],
-  );
-  const rowLayout = useCallback((_d: unknown, index: number) => ({length: rowH, offset: rowH * index, index}), [rowH]);
-  const listPadding = useMemo(() => ({paddingBottom: insets.bottom + 24}), [insets.bottom]);
-  const dragList = useCallback(() => {
-    stopGlide();
-    if (runtime.get().scrub !== null) {
-      runtime.set({scrub: null});
-    }
-    // stopGlide only uses refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const drawerStyle = {
     // Rises and grows into place while the home screen fades out ahead of it.
@@ -556,7 +492,7 @@ export function Drawer() {
           <View style={styles.flex}>
             {suggestions.length && !category && !color ? (
               // Fades back with the other apps while the slider is in use; hiding it would jolt the list.
-              <ScrubCell letter="">
+              <DimWhileScrubbing>
                 <View style={styles.suggest}>
                   <Txt size={13} faint style={styles.suggestTitle}>
                     Suggested for now
@@ -564,53 +500,41 @@ export function Drawer() {
                   <View style={styles.suggestGrid}>{suggestions.map(a => renderIcon(a))}</View>
                   <View style={[styles.divider, {backgroundColor: t.divider}]} />
                 </View>
-              </ScrubCell>
+              </DimWhileScrubbing>
             ) : null}
             {!listed.length ? (
               <Txt dim style={styles.empty}>
                 {color ? 'No apps in that colour here.' : category ? 'No apps in this category yet. Long-press an app > Categories to add one.' : 'Loading apps…'}
               </Txt>
             ) : null}
-            <View ref={listBox} collapsable={false} style={styles.listWrap}>
-              <FlatList
-                ref={listRef}
-                data={rows}
-                keyExtractor={rowKey}
-                renderItem={renderRow}
-                getItemLayout={rowLayout}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={listPadding}
-                ListFooterComponent={GlideRoom}
-                showsVerticalScrollIndicator={false}
-                // The whole list stays drawn, so gliding through it never shows blanks.
-                initialNumToRender={12}
-                windowSize={21}
-                removeClippedSubviews={false}
-                {...glide.listProps}
-                onScrollBeginDrag={dragList}
-              />
-            </View>
+            <AppGrid
+              style={styles.listWrap}
+              apps={alphabetical}
+              listed={listed}
+              columns={cols}
+              iconSize={iconSize}
+              rowHeight={rowH}
+              side={SIDE}
+              bottom={insets.bottom + 24}
+              middle={middle}
+              resetToken={resetToken}
+            />
           </View>
         )}
       </PullView>
-      <AlphabetSlider
-        letters={letters}
-        middle={middle}
-        visible={!searching && !showHidden}
-        offsetTop={LID}
-        onStart={startScrub}
-        onScrub={position => glide.to(position, true)}
-        onEnd={position => glide.to(position, false)}
-      />
+      <AzStrip letters={letters} middle={middle + LID} visible={!searching && !showHidden} onStart={startScrub} />
     </Animated.View>
   );
 }
 
-/** Room below the last row during a slider visit, so every letter can come up to the same place. */
-function GlideRoom() {
-  const on = runtime.use(s => s.azView);
-  const {height} = useWindowDimensions();
-  return on ? <View style={{height: height * 0.55}} /> : null;
+/** Steps back with the other apps while a letter is held. */
+function DimWhileScrubbing({children}: {children: React.ReactNode}) {
+  const dimmed = runtime.use(s => s.scrub !== null);
+  const opacity = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    Animated.timing(opacity, {toValue: dimmed ? 0.25 : 1, duration: dimmed ? 100 : 140, useNativeDriver: true}).start();
+  }, [dimmed, opacity]);
+  return <Animated.View style={{opacity}}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({

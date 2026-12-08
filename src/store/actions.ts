@@ -35,7 +35,7 @@ export function openDrawer(focusSearch = false) {
     easing: Easing.bezier(0.2, 0.75, 0.2, 1),
     useNativeDriver: true,
   }).start();
-  runtime.set(s => ({drawerOpen: true, scrub: null, azView: false, searchFocus: focusSearch ? s.searchFocus + 1 : s.searchFocus}));
+  runtime.set(s => ({drawerOpen: true, scrub: null, searchFocus: focusSearch ? s.searchFocus + 1 : s.searchFocus}));
   if (launcher.get().settings.blurWallpaper) {
     native.setWallpaperBlur(70);
   }

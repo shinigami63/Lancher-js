@@ -172,8 +172,6 @@ export interface Runtime {
   drawerOpen: boolean;
   /** The letter the A–Z slider is showing, highlighted in the drawer; null when it is not in use. */
   scrub: string | null;
-  /** The slider was used: the drawer shows the whole list A to Z until it closes. */
-  azView: boolean;
   /** The widget panel: null until first used, then kept (hidden when closed) so it reopens at once. */
   panel: {side: 'left' | 'right'; open: boolean; shown: boolean} | null;
   panelEdit: boolean;
@@ -199,7 +197,6 @@ export const runtime = createStore<Runtime>({
   overlays: [],
   drawerOpen: false,
   scrub: null,
-  azView: false,
   panel: null,
   panelEdit: false,
   searchFocus: 0,
