@@ -89,6 +89,18 @@ hand, by you or by Claude, always wins over the automatic one.
 | `set_wallpaper` | `url` or `path`, `target?: "home" \| "lock" \| "both"` (default `home`) |
 | `set_wallpaper_gradient` | `colors: ["#hex", ...]`, `angle?` (degrees, default 135), `target?` |
 
+`set_wallpaper` centre-crops and scales the picture to the exact screen size (a stretched
+wallpaper can make bright details blink on some phones). For a picture already on the phone,
+`path` may be refused (`EACCES`, even in Download). Scan it and pass its media address as `url`:
+
+```sh
+content call --uri content://media --method scan_file --arg /sdcard/Download/pic.png
+content query --uri content://media/external/images/media --projection _id --where "_display_name='pic.png'"
+# then: {"cmd":"set_wallpaper","url":"content://media/external/images/media/<_id>","target":"both"}
+```
+
+Run the two `content` lines with ADB rights (the Phone connector's `shizuku`).
+
 Settings keys:
 
 | Key | Values |

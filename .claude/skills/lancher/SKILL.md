@@ -96,6 +96,9 @@ Broadcast completed: result=1, data="{"ok":true,…}"
 - **Check, then report.** After changing things, read `get_state` again and tell the user
   in plain words what is now where ("Shop folder with Amazon, SHEIN and Temu, top row,
   second cell"). Every change also shows a short "Claude: …" note on the phone.
+- **Never `am force-stop com.lancher`.** Android then turns off Lancher's gestures
+  (accessibility) switch, which only the user can turn back on. Updating with `pm install -r`
+  keeps it on.
 - Lancher never uninstalls apps and the bridge cannot. "Remove" means off the home screen or
   dock; the app stays in the drawer.
 
@@ -111,7 +114,7 @@ Broadcast completed: result=1, data="{"ok":true,…}"
 | Tidy the home screen | `get_state`, plan the grid, show the plan, then `set_home {items:[…]}` |
 | Their own groups in the drawer | `create_category {name, emoji, color, keywords}`, then `assign_category {apps, category}` |
 | A new look | `set_settings {patch:{theme:"amoled", iconShape:"circle", accent:"wallpaper", clockStyle:"analog"}}` |
-| A wallpaper | `set_wallpaper {url, target:"both"}` or `set_wallpaper_gradient {colors:[…], angle}` |
+| A wallpaper | `set_wallpaper {url, target:"both"}` (fitted to the screen; for a file on the phone see `references/bridge.md`) or `set_wallpaper_gradient {colors:[…], angle}` |
 | Hide or rename apps | `hide {apps:[…]}`, `rename_app {app, name}` (`name:null` restores) |
 | A custom icon | `set_icon {app, url}` or `set_icon {app, text:"🎧", bg:"#111827"}`; undo: `reset_icon` |
 | A new widget | read `references/widgets.md`, then `create_widget {name, html, position}` |
