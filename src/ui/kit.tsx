@@ -60,8 +60,8 @@ export function Sheet({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  // Over the widget panel the sheet is solid: bright widgets would show through the glass.
-  const overPanel = runtime.use(s => !!s.panel?.open);
+  // With widgets behind it the sheet is solid: a player or a bright panel would show through.
+  const overWidgets = runtime.use(s => !!s.panel?.open || !!s.media);
   const anim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(anim, {
@@ -81,7 +81,7 @@ export function Sheet({
         style={[
           styles.sheet,
           {
-            backgroundColor: overPanel ? withAlpha(t.panelStrong, 1) : t.panelStrong,
+            backgroundColor: overWidgets ? withAlpha(t.panelStrong, 1) : t.panelStrong,
             borderColor: t.panelBorder,
             paddingBottom: insets.bottom + 8,
             opacity: anim,
