@@ -99,7 +99,7 @@ class PullView(context: Context) : ReactViewGroup(context) {
     emit("topPull", 0.0, 0.0)
   }
 
-  /** Velocity in screen coordinates: this view moves with the finger while the drawer follows it. */
+  /** Velocity in screen coordinates: this view moves under the finger once the drawer glides shut. */
   private fun track(ev: MotionEvent) {
     val e = MotionEvent.obtain(ev)
     e.setLocation(ev.rawX, ev.rawY)

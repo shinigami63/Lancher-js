@@ -31,12 +31,12 @@ export function openDrawer(focusSearch = false) {
   if (launcher.get().settings.blurWallpaper) {
     native.setWallpaperBlur(70);
   }
-  Animated.spring(drawerProgress, {
+  // Leaves quickly and settles gently, so a short swipe is enough to send it on its way.
+  Animated.timing(drawerProgress, {
     toValue: 1,
+    duration: 440,
+    easing: Easing.bezier(0.2, 0.75, 0.2, 1),
     useNativeDriver: true,
-    damping: 26,
-    stiffness: 240,
-    mass: 0.9,
   }).start();
 }
 
@@ -50,8 +50,8 @@ export function closeDrawer(animated = true) {
   }
   Animated.timing(drawerProgress, {
     toValue: 0,
-    duration: 240,
-    easing: Easing.out(Easing.cubic),
+    duration: 340,
+    easing: Easing.bezier(0.3, 0.3, 0.2, 1),
     useNativeDriver: true,
   }).start();
 }
