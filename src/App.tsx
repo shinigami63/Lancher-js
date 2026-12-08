@@ -5,7 +5,6 @@ import {useBootstrap} from './bootstrap';
 import {overlayKey, runtime} from './store/store';
 import type {Overlay} from './store/store';
 import {useTheme} from './theme';
-import {AlphabetSlider} from './ui/AlphabetSlider';
 import {AppMenu} from './ui/AppMenu';
 import {AppCategories, CategoriesManager, CategoryEditor} from './ui/Categories';
 import {AppPicker, Choice, HomeMenu, IconEditor, Prompt, Welcome} from './ui/Dialogs';
@@ -130,7 +129,6 @@ function Root() {
       <StatusBar barStyle={lightBars ? 'dark-content' : 'light-content'} />
       <HomeScreen />
       <Drawer />
-      <AlphabetSlider />
       <WidgetPanel />
       <Overlays />
       <Toast />

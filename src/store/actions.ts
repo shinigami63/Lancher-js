@@ -56,16 +56,6 @@ export function closeDrawer(animated = true) {
   }).start();
 }
 
-/** The A–Z slider is on a letter: bring that part of the full list into view. */
-export function scrubTo(letter: string) {
-  const fresh = !runtime.get().drawerOpen;
-  if (fresh) {
-    openDrawer();
-  }
-  Keyboard.dismiss();
-  runtime.set({scrub: letter, scrubFresh: fresh, azView: true, showHidden: false});
-}
-
 export function goHome(animated = true) {
   closeAllOverlays();
   runtime.set(s => ({showHidden: false, homeEpoch: s.homeEpoch + 1}));

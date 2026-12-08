@@ -11,13 +11,13 @@ export function lettersOf(names: string[]): string[] {
   return [...new Set(names.map(firstLetter))].sort((a, b) => (a === '#' ? -1 : b === '#' ? 1 : a.localeCompare(b)));
 }
 
-/** For names already sorted A to Z: the grid row where each letter begins. */
-export function letterRows(names: string[], cols: number): Record<string, number> {
+/** For names already sorted A to Z: where in the list each letter begins. */
+export function letterStarts(names: string[]): Record<string, number> {
   const out: Record<string, number> = {};
   names.forEach((name, i) => {
     const l = firstLetter(name);
     if (out[l] === undefined) {
-      out[l] = Math.floor(i / cols);
+      out[l] = i;
     }
   });
   return out;
