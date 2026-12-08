@@ -3,6 +3,7 @@
  * opens every screen and panel, so a crash shows up here before it reaches the phone.
  */
 import React from 'react';
+import {FlatList} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import type {AppInfo} from '../src/types';
 
@@ -53,7 +54,7 @@ jest.mock('../specs/NativeLancher', () => {
 
 import App from '../src/App';
 import {reloadApps} from '../src/bootstrap';
-import {createFolder, openDrawer} from '../src/store/actions';
+import {closeDrawer, createFolder, openDrawer} from '../src/store/actions';
 import type {Overlay} from '../src/store/store';
 import {closeAllOverlays, launcher, openOverlay, runtime} from '../src/store/store';
 
@@ -110,6 +111,37 @@ it('closes the drawer on a swipe down, but not on a small nudge', async () => {
     openDrawer();
     await flush();
   });
+});
+
+it('hands the app list nothing new when the drawer opens, so no icon is redrawn', async () => {
+  const list = () => root.root.findByType(FlatList).props as Record<string, unknown>;
+  await ReactTestRenderer.act(async () => {
+    closeDrawer();
+    await flush();
+  });
+  const before = list();
+  await ReactTestRenderer.act(async () => {
+    openDrawer();
+    await flush();
+  });
+  const after = list();
+  expect(Object.keys(after).filter(k => after[k] !== before[k])).toEqual([]);
+});
+
+it('lets go of the letter as soon as the finger lifts', async () => {
+  const strip = () => root.root.find(n => n.props.accessibilityLabel === 'A to Z app slider' && !!n.props.onResponderGrant);
+  const touch = (pageY: number) => ({
+    nativeEvent: {pageY, touches: []},
+    touchHistory: {touchBank: [], numberActiveTouches: 0, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: 0},
+  });
+  await ReactTestRenderer.act(async () => {
+    strip().props.onResponderGrant(touch(500));
+  });
+  expect(runtime.get().scrub).not.toBeNull();
+  await ReactTestRenderer.act(async () => {
+    strip().props.onResponderRelease(touch(500));
+  });
+  expect(runtime.get().scrub).toBeNull();
 });
 
 const folderId = () => Object.keys(launcher.get().folders)[0];

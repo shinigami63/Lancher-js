@@ -117,16 +117,21 @@ function Toast() {
   );
 }
 
-function Root() {
-  useBootstrap();
+/** On its own, so opening the drawer or the panel does not redraw the whole launcher. */
+function SystemBars() {
   const t = useTheme();
   const drawerOpen = runtime.use(s => s.drawerOpen);
   const panelOpen = runtime.use(s => !!s.panel?.open);
   const overlays = runtime.use(s => s.overlays.length);
   const lightBars = (drawerOpen || panelOpen || overlays > 0) ? !t.dark : t.homeText !== '#ffffff';
+  return <StatusBar barStyle={lightBars ? 'dark-content' : 'light-content'} />;
+}
+
+function Root() {
+  useBootstrap();
   return (
     <View style={styles.root}>
-      <StatusBar barStyle={lightBars ? 'dark-content' : 'light-content'} />
+      <SystemBars />
       <HomeScreen />
       <Drawer />
       <WidgetPanel />

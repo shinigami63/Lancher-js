@@ -1,8 +1,8 @@
-import {RefObject, useEffect, useRef} from 'react';
+import {RefObject, useEffect, useRef, useState} from 'react';
 import type {FlatList, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent} from 'react-native';
 
 /** Stiffness of the spring that carries the list. Larger is quicker. */
-const PULL = 16;
+const PULL = 28;
 
 /**
  * Carries a list towards a moving target on a spring, a frame at a time. The target can change at
@@ -50,6 +50,20 @@ export function useListGlide<T>(listRef: RefObject<FlatList<T> | null>, offsetFo
 
   useEffect(() => stop, []);
 
+  // Made once, so the list is not redrawn just because the screen around it was.
+  const [listProps] = useState(() => ({
+    onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      g.current.offset = e.nativeEvent.contentOffset.y;
+    },
+    onLayout: (e: LayoutChangeEvent) => {
+      g.current.viewport = e.nativeEvent.layout.height;
+    },
+    onContentSizeChange: (_w: number, h: number) => {
+      g.current.content = h;
+    },
+    scrollEventThrottle: 16,
+  }));
+
   return {
     /** The slider is at this position; keep gliding there. */
     to(position: number, held: boolean) {
@@ -69,17 +83,6 @@ export function useListGlide<T>(listRef: RefObject<FlatList<T> | null>, offsetFo
       stop();
       g.current.offset = 0;
     },
-    listProps: {
-      onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-        g.current.offset = e.nativeEvent.contentOffset.y;
-      },
-      onLayout: (e: LayoutChangeEvent) => {
-        g.current.viewport = e.nativeEvent.layout.height;
-      },
-      onContentSizeChange: (_w: number, h: number) => {
-        g.current.content = h;
-      },
-      scrollEventThrottle: 16,
-    },
+    listProps,
   };
 }

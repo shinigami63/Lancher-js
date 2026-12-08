@@ -12,8 +12,6 @@ import {useTheme} from '../theme';
 const REACH = 36;
 const BUBBLE = 62;
 const STRIP = 36;
-/** How long the chosen letter stays highlighted after the finger lifts. */
-const LINGER = 1400;
 
 function useKeyboardShown() {
   const [shown, setShown] = useState(false);
@@ -121,16 +119,7 @@ export function AlphabetSlider({
   live.current = {letters, step, top, onStart, onScrub, onEnd};
 
   const columnRef = useRef<React.ComponentRef<typeof View>>(null);
-  const touch = useRef({index: -1, position: 0, started: 0, origin: 0, linger: null as ReturnType<typeof setTimeout> | null});
-
-  const stopLinger = () => {
-    if (touch.current.linger) {
-      clearTimeout(touch.current.linger);
-      touch.current.linger = null;
-    }
-  };
-
-  useEffect(() => stopLinger, []);
+  const touch = useRef({index: -1, position: 0, origin: 0});
 
   const pick = (pageY: number) => {
     const L = live.current;
@@ -149,14 +138,10 @@ export function AlphabetSlider({
   };
 
   const finish = () => {
-    const s = touch.current;
-    const settle = Animated.timing(presence, {toValue: 0, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true});
-    const rise = Animated.timing(presence, {toValue: 1, duration: 160, easing: Easing.out(Easing.cubic), useNativeDriver: true});
-    // A quick tap still shows the wave for a moment.
-    (Date.now() - s.started < 180 ? Animated.sequence([rise, Animated.delay(140), settle]) : settle).start();
-    live.current.onEnd(Math.round(s.position));
-    stopLinger();
-    s.linger = setTimeout(() => runtime.set({scrub: null}), LINGER);
+    // The finger is up: the letter lets go of the apps straight away.
+    runtime.set({scrub: null});
+    Animated.timing(presence, {toValue: 0, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
+    live.current.onEnd(Math.round(touch.current.position));
   };
 
   const pan = useMemo(
@@ -165,9 +150,7 @@ export function AlphabetSlider({
         onStartShouldSetPanResponder: () => true,
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: e => {
-          stopLinger();
           touch.current.index = -1;
-          touch.current.started = Date.now();
           live.current.onStart();
           touch.current.origin = live.current.top;
           columnRef.current?.measureInWindow((_x, measured) => {
@@ -176,7 +159,7 @@ export function AlphabetSlider({
             }
           });
           pick(e.nativeEvent.pageY);
-          Animated.timing(presence, {toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
+          Animated.timing(presence, {toValue: 1, duration: 140, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
         },
         onPanResponderMove: e => pick(e.nativeEvent.pageY),
         onPanResponderRelease: finish,
