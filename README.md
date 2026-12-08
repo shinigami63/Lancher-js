@@ -1,97 +1,72 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Lancher
 
-# Getting Started
+A good-looking Android home screen (launcher) written in React Native, with small Kotlin modules
+for the parts only Android can do. It also has a bridge so Claude can rearrange it for you from
+the phone's shell.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+- **Home:** clock (5 styles), greeting, date, weather, battery and next alarm, Android widgets, and
+  a dock. Drag to move apps, drop one app on another to make a folder.
+- **Drawer:** swipe up. Search by name, initials, **icon colour** or **category**. Search also
+  does maths, contacts, phone settings and the web (`yt lofi`, `maps cafe`).
+- **Categories:** Shopping, Social, Games and more, filled in automatically. Add, edit, delete
+  and reorder them, and move apps in or out by hand.
+- **Look:** Material You colours from your wallpaper, light, dark or AMOLED, glass panels, icon
+  shapes and icon packs, fonts, grid size, gradient wallpapers.
+- **Also:** hidden apps behind your fingerprint, rename apps, custom icons, app shortcuts,
+  notification badges, gestures, backup and restore.
 
-## Step 1: Start Metro
+See [PLAN.md](PLAN.md) for the full feature list and status.
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Install
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+1. On your phone, open the **Releases** page of this repo and download the `.apk` from the
+   **latest** release (it is rebuilt on every push).
+2. Open it and allow installing from your browser or file manager.
+3. Press Home and pick **Lancher**, then **Always**. Or open Lancher's Settings and tap
+   *Set as home app* at the top.
 
-```sh
-# Using npm
-npm start
+Optional, from Lancher's settings:
 
-# OR using Yarn
-yarn start
-```
+- **Gestures** (lock, notifications, recents, screenshot): turn on *Lancher gestures* in
+  Accessibility.
+- **Badges:** allow notification access.
+- **Contacts in search:** allow contacts.
+- **Claude bridge:** see below.
 
-## Step 2: Build and run your app
+## Claude bridge
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
+Turn it on in Settings › Claude bridge and share the setup message with Claude. Claude can then
+run commands like these from the phone's shell:
 
 ```sh
-bundle exec pod install
+am broadcast -p com.lancher -a com.lancher.COMMAND --es token TOKEN \
+  --es cmd '{"cmd":"create_folder","name":"Shop","apps":["Amazon","SHEIN","Temu"]}'
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+Full command list: [docs/CLAUDE_BRIDGE.md](docs/CLAUDE_BRIDGE.md).
+
+## Build
+
+Needs Node 22+, JDK 17 or 21 and the Android SDK (platform 37).
 
 ```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
+npm ci
+npm run typecheck && npm test
+cd android && ./gradlew assembleRelease
+# APK: android/app/build/outputs/apk/release/app-release.apk
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+GitHub Actions does the same on every push (`.github/workflows/android.yml`). The APK is
+signed with the debug key in the repo, so updates install over each other.
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+## Layout
 
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+| Path | What |
+|---|---|
+| `src/` | The launcher UI and logic (TypeScript) |
+| `src/bridge.ts` | Claude bridge commands |
+| `src/store/` | State: layout, settings, categories |
+| `src/utils/` | Search, calculator, categories, colours, weather |
+| `specs/` | Native module and widget view interfaces (codegen) |
+| `android/app/src/main/java/com/lancher/` | Kotlin: apps and icons, wallpaper, widgets, badges, gestures, bridge |
+| `tools/lancher.sh` | Send a bridge command from the phone shell |

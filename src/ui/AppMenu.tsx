@@ -1,0 +1,186 @@
+import React, {useEffect, useState} from 'react';
+import {Image, Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import {useCategoryMap} from '../bootstrap';
+import {native} from '../native';
+import {
+  addToDock,
+  addToFolder,
+  addToHome,
+  createFolder,
+  isOnDock,
+  isOnHome,
+  removeFromDock,
+  removeFromFolder,
+  removeFromHome,
+  renameApp,
+  setHidden,
+} from '../store/actions';
+import {closeOverlay, launcher, openOverlay, Overlay, replaceOverlay, runtime, toast} from '../store/store';
+import {useTheme} from '../theme';
+import type {Shortcut} from '../types';
+import {IconImage} from './AppIcon';
+import {Sheet, Txt} from './kit';
+
+type MenuOverlay = Extract<Overlay, {type: 'appMenu'}>;
+
+export function AppMenu({o}: {o: MenuOverlay}) {
+  const t = useTheme();
+  const app = runtime.use(s => s.apps.find(a => a.key === o.key));
+  const state = launcher.use(s => s);
+  const catMap = useCategoryMap();
+  const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);
+
+  useEffect(() => {
+    native.getShortcuts(o.key).then(setShortcuts).catch(() => {});
+  }, [o.key]);
+
+  if (!app) {
+    return null;
+  }
+  const name = state.renames[app.key] ?? app.label;
+  const hidden = state.hidden.includes(app.key);
+  const onHome = isOnHome(app.key, state);
+  const onDock = isOnDock(app.key, state);
+  const cats = (catMap[app.key] ?? []).map(id => state.categories.find(c => c.id === id)).filter(Boolean);
+  const folders = Object.values(state.folders);
+
+  const act = (fn: () => void) => () => {
+    native.haptic('tap');
+    closeOverlay();
+    fn();
+  };
+
+  const actions: {label: string; glyph: string; onPress: () => void; danger?: boolean}[] = [];
+  if (o.area === 'folder' && o.folderId) {
+    actions.push({label: 'Out of folder', glyph: '⇱', onPress: act(() => removeFromFolder(o.folderId!, app.key))});
+  }
+  if (!hidden) {
+    actions.push(
+      onHome
+        ? {label: 'Off home', glyph: '⌂', onPress: act(() => removeFromHome(app.key))}
+        : {label: 'Add to home', glyph: '⌂', onPress: act(() => addToHome(app.key) && toast(`${name} added to home`))},
+    );
+    actions.push(
+      onDock
+        ? {label: 'Off dock', glyph: '▭', onPress: act(() => removeFromDock(app.key))}
+        : {label: 'Add to dock', glyph: '▭', onPress: act(() => addToDock(app.key))},
+    );
+    actions.push({
+      label: 'To folder',
+      glyph: '▦',
+      onPress: () =>
+        replaceOverlay({
+          type: 'choice',
+          title: `Put ${name} in…`,
+          options: [
+            ...folders.map(f => ({label: f.name, value: f.id, hint: `${f.apps.length} apps`})),
+            {label: '＋ New folder', value: '__new'},
+          ],
+          onPick: v => {
+            if (v === '__new') {
+              openOverlay({
+                type: 'prompt',
+                title: 'New folder name',
+                placeholder: 'e.g. Shopping',
+                onSubmit: text => {
+                  openOverlay({
+                    type: 'appPicker',
+                    title: 'Pick more apps for the folder',
+                    multi: true,
+                    selected: [app.key],
+                    onDone: keys => {
+                      if (keys.length < 2) {
+                        toast('A folder needs at least 2 apps');
+                        return;
+                      }
+                      createFolder(text || 'Folder', keys);
+                    },
+                  });
+                },
+              });
+            } else {
+              addToFolder(v, [app.key]);
+              toast(`Moved to ${state.folders[v]?.name}`);
+            }
+          },
+        }),
+    });
+  }
+  actions.push({label: 'Categories', glyph: '◈', onPress: () => replaceOverlay({type: 'appCategories', key: app.key})});
+  actions.push({
+    label: 'Rename',
+    glyph: '✎',
+    onPress: () =>
+      replaceOverlay({
+        type: 'prompt',
+        title: `Rename ${app.label}`,
+        initial: name,
+        placeholder: app.label + ' (leave empty to reset)',
+        onSubmit: text => renameApp(app.key, text || null),
+      }),
+  });
+  actions.push({label: 'Icon', glyph: '◐', onPress: () => replaceOverlay({type: 'iconEditor', key: app.key})});
+  actions.push({label: hidden ? 'Unhide' : 'Hide', glyph: hidden ? '◉' : '◌', onPress: act(() => setHidden(app.key, !hidden))});
+  actions.push({label: 'App info', glyph: 'ⓘ', onPress: act(() => native.openAppInfo(app.key))});
+  if (!app.system) {
+    actions.push({label: 'Uninstall', glyph: '✕', danger: true, onPress: act(() => native.uninstallApp(app.pkg))});
+  }
+
+  return (
+    <Sheet>
+      <View style={styles.head}>
+        <IconImage app={app} size={52} custom={state.customIcons[app.key]} />
+        <View style={styles.headText}>
+          <Txt size={19} weight="strong" numberOfLines={1}>
+            {name}
+          </Txt>
+          <Pressable onPress={() => replaceOverlay({type: 'appCategories', key: app.key})}>
+            <Txt size={13} dim numberOfLines={1}>
+              {cats.length ? cats.map(c => `${c!.emoji} ${c!.name}`).join('   ') : 'No category · tap to add'}
+            </Txt>
+          </Pressable>
+        </View>
+      </View>
+      {shortcuts.length ? (
+        <View style={[styles.shortcuts, {backgroundColor: t.chip}]}>
+          {shortcuts.map(s => (
+            <Pressable
+              key={s.id}
+              android_ripple={{color: t.chip}}
+              onPress={act(() => native.launchShortcut(s.pkg, s.id))}
+              style={styles.shortcut}>
+              {s.icon ? <Image source={{uri: s.icon}} style={styles.scIcon} /> : <View style={styles.scIcon} />}
+              <Txt numberOfLines={1} style={styles.flex}>
+                {s.label}
+              </Txt>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <ScrollView horizontal={false} contentContainerStyle={styles.grid}>
+        {actions.map(a => (
+          <Pressable key={a.label} onPress={a.onPress} style={({pressed}) => [styles.action, {backgroundColor: pressed ? t.chipActive : t.chip}]}>
+            <Txt size={20} color={a.danger ? '#ff6b6b' : t.accent}>
+              {a.glyph}
+            </Txt>
+            <Txt size={12.5} dim={!a.danger} color={a.danger ? '#ff6b6b' : undefined} numberOfLines={1} style={styles.actionLabel}>
+              {a.label}
+            </Txt>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: {flex: 1},
+  head: {flexDirection: 'row', alignItems: 'center', paddingTop: 10, paddingBottom: 14, paddingHorizontal: 4},
+  headText: {flex: 1, marginLeft: 14},
+  shortcuts: {borderRadius: 18, marginBottom: 12, overflow: 'hidden'},
+  shortcut: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 11},
+  scIcon: {width: 26, height: 26, marginRight: 14},
+  grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+  action: {width: '23.4%', aspectRatio: 1.05, borderRadius: 18, alignItems: 'center', justifyContent: 'center', padding: 4},
+  actionLabel: {marginTop: 6},
+});

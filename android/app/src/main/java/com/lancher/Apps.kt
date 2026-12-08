@@ -29,7 +29,9 @@ class AppRepository(private val context: Context) {
   fun parseKey(key: String): Target? {
     val main = key.substringBefore('#')
     val serial = if (key.contains('#')) key.substringAfter('#').toLongOrNull() else null
-    val comp = ComponentName.unflattenFromString(main) ?: return null
+    val comp = ComponentName.unflattenFromString(main)
+        ?: context.packageManager.getLaunchIntentForPackage(main)?.component
+        ?: return null
     val user = if (serial != null) userManager.getUserForSerialNumber(serial) ?: return null
     else Process.myUserHandle()
     return Target(comp, user)

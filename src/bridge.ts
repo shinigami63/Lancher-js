@@ -1,0 +1,400 @@
+/**
+ * Claude bridge: commands sent from the phone shell (see docs/CLAUDE_BRIDGE.md).
+ * Each command is JSON like {"cmd":"create_folder","name":"Shop","apps":["Amazon","SHEIN"]}.
+ */
+import {currentCategoryMap, refreshSystem, reloadApps} from './bootstrap';
+import {native} from './native';
+import {
+  addToDock,
+  addToFolder,
+  addToHome,
+  assignToCategory,
+  createCategory,
+  createFolder,
+  deleteCategory,
+  deleteFolder,
+  dropItem,
+  goHome,
+  launch,
+  removeFromDock,
+  removeFromFolder,
+  removeFromHome,
+  removeWidgetEntry,
+  renameApp,
+  setAppCategories,
+  setCustomIcon,
+  setHidden,
+  updateCategory,
+  updateFolder,
+} from './store/actions';
+import {createDefaultState} from './store/defaults';
+import {deepMerge, launcher, normalizeState, runtime, toast, updateSettings} from './store/store';
+import type {AppInfo, Category} from './types';
+import {norm} from './utils/search';
+
+type Args = Record<string, any>;
+type Result = {ok: boolean; [k: string]: unknown};
+
+class BridgeError extends Error {}
+
+/** Finds an app by key, package name or (fuzzy) name. */
+function resolveApp(ref: unknown): AppInfo {
+  if (typeof ref !== 'string' || !ref.trim()) {
+    throw new BridgeError('Missing app');
+  }
+  const apps = runtime.get().apps;
+  const renames = launcher.get().renames;
+  const r = ref.trim();
+  const n = norm(r);
+  const found =
+    apps.find(a => a.key === r) ||
+    apps.find(a => a.pkg === r) ||
+    apps.find(a => norm(renames[a.key] ?? '') === n) ||
+    apps.find(a => norm(a.label) === n) ||
+    apps.find(a => norm(a.label).startsWith(n)) ||
+    apps.find(a => norm(a.label).includes(n));
+  if (!found) {
+    throw new BridgeError(`No app matches "${ref}". Use list_apps to see names.`);
+  }
+  return found;
+}
+
+function resolveApps(refs: unknown): AppInfo[] {
+  const list = Array.isArray(refs) ? refs : [refs];
+  return list.map(resolveApp);
+}
+
+function resolveCategory(ref: unknown): Category {
+  const cats = launcher.get().categories;
+  const n = norm(String(ref ?? ''));
+  const c = cats.find(x => x.id === ref) || cats.find(x => norm(x.name) === n) || cats.find(x => norm(x.name).startsWith(n));
+  if (!c) {
+    throw new BridgeError(`No category matches "${ref}"`);
+  }
+  return c;
+}
+
+function resolveFolder(ref: unknown): string {
+  const folders = Object.values(launcher.get().folders);
+  const n = norm(String(ref ?? ''));
+  const f = folders.find(x => x.id === ref) || folders.find(x => norm(x.name) === n);
+  if (!f) {
+    throw new BridgeError(`No folder matches "${ref}"`);
+  }
+  return f.id;
+}
+
+function summary() {
+  const s = launcher.get();
+  const apps = runtime.get().apps;
+  const name = (k: string) => s.renames[k] ?? apps.find(a => a.key === k)?.label ?? k;
+  const cols = s.settings.homeColumns;
+  return {
+    settings: {...s.settings, bridge: {enabled: s.settings.bridge.enabled}},
+    home: s.home.map((i, idx) =>
+      i === null
+        ? null
+        : {
+            index: idx,
+            row: Math.floor(idx / cols),
+            col: idx % cols,
+            ...(i.type === 'app'
+              ? {type: 'app', app: name(i.key), key: i.key}
+              : {type: 'folder', id: i.id, name: s.folders[i.id]?.name, apps: s.folders[i.id]?.apps.map(name)}),
+          },
+    ),
+    dock: s.dock.map(k => (k ? {app: name(k), key: k} : null)),
+    folders: Object.values(s.folders).map(f => ({id: f.id, name: f.name, color: f.color, apps: f.apps.map(name)})),
+    categories: s.categories.map(c => ({id: c.id, name: c.name, emoji: c.emoji, color: c.color, keywords: c.keywords})),
+    hidden: s.hidden.map(name),
+    renames: s.renames,
+    widgets: s.widgets.map(w => ({id: w.id, label: w.label, height: w.height})),
+    appCount: apps.length,
+  };
+}
+
+const HELP = {
+  read: ['help', 'get_state', 'list_apps {filter?, category?, color?}', 'get_app {app}', 'list_icon_packs', 'list_widget_providers'],
+  apps: ['launch {app}', 'hide {app|apps}', 'unhide {app|apps}', 'rename_app {app, name|null}',
+    'set_icon {app, url|path|text,bg?,fg?}', 'reset_icon {app}'],
+  layout: ['pin {app, where:"home"|"dock", index?}', 'unpin {app, where?}', 'move {from:{area,index}, to:{area,index}}',
+    'set_home {items:[app|{folder}|null...]} (replaces home grid, row by row)', 'set_dock {apps:[...]}', 'reset_home'],
+  folders: ['create_folder {name, apps:[...], index?, color?}', 'rename_folder {folder, name}', 'set_folder_color {folder, color}',
+    'add_to_folder {folder, apps}', 'remove_from_folder {folder, app}', 'delete_folder {folder, keep_apps?}'],
+  categories: ['create_category {name, emoji?, color?, keywords?}', 'update_category {category, name?, emoji?, color?, keywords?}',
+    'delete_category {category}', 'assign_category {apps, category}', 'unassign_category {apps, category}',
+    'set_app_categories {app, categories:[...]|null}'],
+  look: ['set_settings {patch:{...}} (any settings key, see get_state)', 'set_wallpaper {url|path, target?:"home"|"lock"|"both"}',
+    'set_wallpaper_gradient {colors:["#hex",...], angle?, target?}', 'remove_widget {id}'],
+  backup: ['export_layout', 'import_layout {state}'],
+  notes: 'App refs accept a name ("WhatsApp"), package (com.whatsapp) or key. Home index = row * columns + col.',
+};
+
+export async function handleBridgeCommand(raw: string): Promise<Result> {
+  let a: Args;
+  try {
+    const parsed = JSON.parse(raw);
+    a = typeof parsed === 'string' ? {cmd: parsed} : parsed;
+  } catch {
+    a = {cmd: raw.trim()};
+  }
+  try {
+    const out = await run(String(a.cmd ?? 'help'), a);
+    if (a.cmd && !['help', 'ping', 'get_state', 'list_apps', 'get_app', 'export_layout', 'list_icon_packs', 'list_widget_providers'].includes(a.cmd)) {
+      toast(`Claude: ${String(a.cmd).replace(/_/g, ' ')}`);
+    }
+    return {ok: true, ...out};
+  } catch (e) {
+    return {ok: false, error: e instanceof Error ? e.message : String(e)};
+  }
+}
+
+async function run(cmd: string, a: Args): Promise<Record<string, unknown>> {
+  switch (cmd) {
+    case 'help':
+      return {commands: HELP};
+    case 'ping':
+      return {pong: true};
+    case 'get_state':
+      return summary();
+    case 'list_apps': {
+      const catMap = currentCategoryMap();
+      const s = launcher.get();
+      const cats = s.categories;
+      let apps = runtime.get().apps;
+      if (a.filter) {
+        const f = norm(String(a.filter));
+        apps = apps.filter(x => norm(x.label).includes(f) || x.pkg.includes(f));
+      }
+      if (a.category) {
+        const c = resolveCategory(a.category);
+        apps = apps.filter(x => catMap[x.key]?.includes(c.id));
+      }
+      if (a.color) {
+        apps = apps.filter(x => x.colors.includes(a.color));
+      }
+      return {
+        apps: apps.map(x => ({
+          name: s.renames[x.key] ?? x.label,
+          pkg: x.pkg,
+          key: x.key,
+          colors: x.colors,
+          categories: (catMap[x.key] ?? []).map(id => cats.find(c => c.id === id)?.name),
+          hidden: s.hidden.includes(x.key) || undefined,
+        })),
+      };
+    }
+    case 'get_app': {
+      const app = resolveApp(a.app);
+      return {app, categories: currentCategoryMap()[app.key]};
+    }
+    case 'launch':
+      await launch(resolveApp(a.app).key);
+      return {};
+    case 'hide':
+    case 'unhide':
+      for (const app of resolveApps(a.apps ?? a.app)) {
+        setHidden(app.key, cmd === 'hide');
+      }
+      return {};
+    case 'rename_app':
+      renameApp(resolveApp(a.app).key, a.name ?? null);
+      return {};
+    case 'set_icon': {
+      const app = resolveApp(a.app);
+      if (a.text) {
+        setCustomIcon(app.key, {type: 'text', text: String(a.text).slice(0, 3), bg: a.bg ?? '#3b82f6', fg: a.fg ?? '#ffffff'});
+      } else {
+        const src = a.url ?? a.path;
+        if (!src) {
+          throw new BridgeError('Give url, path or text');
+        }
+        const uri = await native.processCustomIcon(src, launcher.get().settings.iconShape);
+        setCustomIcon(app.key, {type: 'image', uri});
+      }
+      return {};
+    }
+    case 'reset_icon':
+      setCustomIcon(resolveApp(a.app).key, null);
+      return {};
+    case 'pin': {
+      const app = resolveApp(a.app);
+      const ok = a.where === 'dock' ? addToDock(app.key, a.index) : addToHome(app.key, a.index);
+      if (!ok) {
+        throw new BridgeError('No free space there');
+      }
+      return {};
+    }
+    case 'unpin': {
+      const app = resolveApp(a.app);
+      if (a.where !== 'dock') {
+        removeFromHome(app.key);
+      }
+      if (a.where !== 'home') {
+        removeFromDock(app.key);
+      }
+      return {};
+    }
+    case 'move':
+      dropItem(a.from, a.to);
+      return {};
+    case 'set_home': {
+      const s = launcher.get();
+      const size = s.settings.homeColumns * s.settings.homeRows;
+      const items: unknown[] = Array.isArray(a.items) ? a.items : [];
+      if (items.length > size) {
+        throw new BridgeError(`Home has ${size} cells (${s.settings.homeColumns}x${s.settings.homeRows}). Change homeRows/homeColumns with set_settings first.`);
+      }
+      const home = new Array(size).fill(null).map((_, i) => {
+        const it = items[i];
+        if (it === null || it === undefined) {
+          return null;
+        }
+        if (typeof it === 'object' && it !== null && 'folder' in it) {
+          return {type: 'folder' as const, id: resolveFolder((it as {folder: string}).folder)};
+        }
+        return {type: 'app' as const, key: resolveApp(it).key};
+      });
+      launcher.set({home});
+      return {};
+    }
+    case 'set_dock': {
+      const s = launcher.get();
+      const keys = resolveApps(a.apps ?? []).map(x => x.key);
+      const dock = new Array(s.settings.dockCount).fill(null).map((_, i) => keys[i] ?? null);
+      launcher.set({dock});
+      return {};
+    }
+    case 'reset_home': {
+      const s = launcher.get();
+      launcher.set({home: s.home.map(() => null), folders: {}});
+      return {};
+    }
+    case 'create_folder': {
+      const keys = resolveApps(a.apps ?? []).map(x => x.key);
+      if (keys.length < 2) {
+        throw new BridgeError('A folder needs at least 2 apps');
+      }
+      const id = createFolder(a.name ?? 'Folder', keys, a.index, a.color);
+      if (!id) {
+        throw new BridgeError('Home screen is full');
+      }
+      return {id};
+    }
+    case 'rename_folder':
+      updateFolder(resolveFolder(a.folder), {name: String(a.name ?? 'Folder')});
+      return {};
+    case 'set_folder_color':
+      updateFolder(resolveFolder(a.folder), {color: a.color});
+      return {};
+    case 'add_to_folder':
+      addToFolder(resolveFolder(a.folder), resolveApps(a.apps ?? a.app).map(x => x.key));
+      return {};
+    case 'remove_from_folder':
+      removeFromFolder(resolveFolder(a.folder), resolveApp(a.app).key, a.to_home !== false);
+      return {};
+    case 'delete_folder':
+      deleteFolder(resolveFolder(a.folder), a.keep_apps !== false);
+      return {};
+    case 'create_category':
+      return {
+        id: createCategory({
+          name: String(a.name),
+          emoji: a.emoji,
+          color: a.color,
+          keywords: Array.isArray(a.keywords) ? a.keywords : [],
+        }),
+      };
+    case 'update_category': {
+      const c = resolveCategory(a.category);
+      const patch: Partial<Category> = {};
+      for (const k of ['name', 'emoji', 'color', 'keywords'] as const) {
+        if (a[k] !== undefined) {
+          (patch as Args)[k] = a[k];
+        }
+      }
+      updateCategory(c.id, patch);
+      return {};
+    }
+    case 'delete_category':
+      deleteCategory(resolveCategory(a.category).id);
+      return {};
+    case 'assign_category':
+    case 'unassign_category':
+      assignToCategory(
+        resolveApps(a.apps ?? a.app).map(x => x.key),
+        resolveCategory(a.category).id,
+        currentCategoryMap(),
+        cmd === 'assign_category',
+      );
+      return {};
+    case 'set_app_categories': {
+      const app = resolveApp(a.app);
+      setAppCategories(app.key, a.categories === null ? null : (a.categories ?? []).map((c: unknown) => resolveCategory(c).id));
+      return {};
+    }
+    case 'set_settings':
+    case 'set_layout': {
+      const patch = {...(a.patch ?? a.settings ?? {})};
+      delete patch.bridge;
+      // Let gestures name an app the same way as other commands ("Camera", a package or a key).
+      if (patch.gestures && typeof patch.gestures === 'object') {
+        const g: Args = {...patch.gestures};
+        for (const k of Object.keys(g)) {
+          if (g[k]?.type === 'app' && g[k].app) {
+            g[k] = {type: 'app', app: resolveApp(g[k].app).key};
+          }
+        }
+        patch.gestures = g;
+      }
+      updateSettings(patch);
+      return {settings: launcher.get().settings};
+    }
+    case 'set_wallpaper': {
+      const src = a.url ?? a.path;
+      if (!src) {
+        throw new BridgeError('Give url or path');
+      }
+      await native.setWallpaperFromSource(src, a.target ?? 'home');
+      setTimeout(refreshSystem, 1000);
+      return {};
+    }
+    case 'set_wallpaper_gradient': {
+      const colors: string[] = Array.isArray(a.colors) ? a.colors : [];
+      if (!colors.length) {
+        throw new BridgeError('Give colors: ["#hex", ...]');
+      }
+      await native.setWallpaperGradient(colors, Number(a.angle ?? 135), a.target ?? 'home');
+      setTimeout(refreshSystem, 1000);
+      return {};
+    }
+    case 'list_icon_packs':
+      return {packs: await native.getIconPacks()};
+    case 'list_widget_providers':
+      return {providers: (await native.getWidgetProviders()).map(p => ({provider: p.provider, label: p.label, app: p.app}))};
+    case 'remove_widget':
+      removeWidgetEntry(Number(a.id));
+      return {};
+    case 'export_layout': {
+      const s = launcher.get();
+      return {state: {...s, settings: {...s.settings, bridge: {enabled: true, token: ''}}, usage: {}}};
+    }
+    case 'import_layout': {
+      if (!a.state || typeof a.state !== 'object') {
+        throw new BridgeError('Give state (from export_layout)');
+      }
+      const cur = launcher.get();
+      const next = normalizeState(deepMerge(createDefaultState(), a.state));
+      next.settings.bridge = cur.settings.bridge;
+      next.usage = cur.usage;
+      launcher.replace(next);
+      reloadApps();
+      return {};
+    }
+    case 'go_home':
+      goHome();
+      return {};
+    default:
+      throw new BridgeError(`Unknown command "${cmd}". Send {"cmd":"help"} for the list.`);
+  }
+}

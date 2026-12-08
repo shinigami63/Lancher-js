@@ -1,0 +1,167 @@
+/**
+ * Render smoke test: mounts the whole launcher with the native module mocked and
+ * opens every screen and panel, so a crash shows up here before it reaches the phone.
+ */
+import React from 'react';
+import ReactTestRenderer from 'react-test-renderer';
+import type {AppInfo} from '../src/types';
+
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+
+const mockApp = (label: string, pkg: string, extra: Partial<AppInfo> = {}): AppInfo => ({
+  key: `${pkg}/${pkg}.Main`,
+  pkg,
+  activity: `${pkg}.Main`,
+  label,
+  icon: 'file:///icon.png',
+  color: '#336699',
+  colors: ['blue'],
+  sysCategory: null,
+  installed: Date.now(),
+  updated: Date.now(),
+  system: false,
+  work: false,
+  ...extra,
+});
+
+const mockApps: AppInfo[] = [
+  mockApp('Amazon Shopping', 'com.amazon.mShop.android.shopping'),
+  mockApp('WhatsApp', 'com.whatsapp', {sysCategory: 'social', colors: ['green']}),
+  mockApp('YouTube', 'com.google.android.youtube', {colors: ['red']}),
+  mockApp('Phone', 'com.android.dialer'),
+  mockApp('Camera', 'com.android.camera'),
+];
+
+jest.mock('../specs/NativeLancher', () => {
+  const stub: Record<string, unknown> = {
+    loadState: () => '',
+    getApps: () => Promise.resolve(JSON.stringify(mockApps)),
+    getSystemInfo: () => JSON.stringify({battery: 80, charging: false, defaultLauncher: true, sdk: 35}),
+    getMaterialColors: () => '{}',
+    getShortcuts: () => Promise.resolve('[]'),
+    getIconPacks: () => Promise.resolve('[]'),
+    getWidgetProviders: () => Promise.resolve('[]'),
+    searchContacts: () => Promise.resolve('[]'),
+  };
+  return {
+    __esModule: true,
+    default: new Proxy(stub, {
+      get: (target, key: string) => (key in target ? target[key] : () => Promise.resolve('')),
+    }),
+  };
+});
+
+import App from '../src/App';
+import {reloadApps} from '../src/bootstrap';
+import {createFolder, openDrawer} from '../src/store/actions';
+import type {Overlay} from '../src/store/store';
+import {closeAllOverlays, launcher, openOverlay, runtime} from '../src/store/store';
+
+const flush = () => new Promise<void>(r => setTimeout(r, 0));
+
+let root: ReactTestRenderer.ReactTestRenderer;
+
+beforeAll(async () => {
+  jest.useFakeTimers({doNotFake: ['setTimeout', 'setImmediate', 'queueMicrotask', 'nextTick']});
+  await ReactTestRenderer.act(async () => {
+    root = ReactTestRenderer.create(<App />);
+    await reloadApps();
+    await flush();
+  });
+});
+
+afterAll(() => {
+  ReactTestRenderer.act(() => root.unmount());
+  jest.useRealTimers();
+});
+
+const text = () => JSON.stringify(root.toJSON());
+
+it('shows the home screen and the welcome panel on first start', () => {
+  expect(runtime.get().apps).toHaveLength(mockApps.length);
+  expect(text()).toContain('Start');
+});
+
+it('opens the drawer and lists the apps', async () => {
+  await ReactTestRenderer.act(async () => {
+    closeAllOverlays();
+    openDrawer();
+    await flush();
+  });
+  expect(text()).toContain('WhatsApp');
+});
+
+const folderId = () => Object.keys(launcher.get().folders)[0];
+
+const overlays: [string, () => Overlay][] = [
+  ['settings', () => ({type: 'settings'})],
+  ...['appearance', 'home', 'drawer', 'gestures', 'search', 'badges', 'claude', 'backup', 'about'].map(
+    p => [`settings/${p}`, () => ({type: 'settings', page: p})] as [string, () => Overlay],
+  ),
+  ['categories', () => ({type: 'categories'})],
+  ['new category', () => ({type: 'categoryEdit', id: null})],
+  ['edit category', () => ({type: 'categoryEdit', id: 'shopping'})],
+  ['app categories', () => ({type: 'appCategories', key: mockApps[1].key})],
+  ['app menu', () => ({type: 'appMenu', key: mockApps[1].key, area: 'drawer'})],
+  ['folder', () => ({type: 'folder', id: folderId()})],
+  ['icon editor', () => ({type: 'iconEditor', key: mockApps[2].key})],
+  ['widgets', () => ({type: 'widgets'})],
+  ['widget picker', () => ({type: 'widgetPicker'})],
+  ['home menu', () => ({type: 'homeMenu'})],
+  ['welcome', () => ({type: 'welcome'})],
+  ['prompt', () => ({type: 'prompt', title: 'Name', onSubmit: () => {}})],
+  ['choice', () => ({type: 'choice', title: 'Pick', options: [{label: 'A', value: 'a'}], onPick: () => {}})],
+  ['colour choice', () => ({
+    type: 'choice',
+    title: 'Colour',
+    options: ['#111111', '#222222', '#333333', '#444444', '#555555'].map(c => ({label: c, value: c})),
+    onPick: () => {},
+  })],
+  ['app picker', () => ({type: 'appPicker', title: 'Apps', multi: true, onDone: () => {}})],
+];
+
+describe('every panel renders', () => {
+  beforeAll(async () => {
+    await ReactTestRenderer.act(async () => {
+      createFolder('Mine', [mockApps[0].key, mockApps[3].key]);
+      await flush();
+    });
+  });
+
+  it.each(overlays)('%s', async (_name, make) => {
+    const errors: unknown[] = [];
+    const spy = jest.spyOn(console, 'error').mockImplementation((...a) => errors.push(a));
+    await ReactTestRenderer.act(async () => {
+      closeAllOverlays();
+      openOverlay(make());
+      await flush();
+    });
+    spy.mockRestore();
+    expect(runtime.get().overlays).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+});
+
+it('runs a search with maths, colour and category words', async () => {
+  await ReactTestRenderer.act(async () => {
+    closeAllOverlays();
+    openDrawer(true);
+    await flush();
+  });
+  const input = root.root.findAll(n => n.props.placeholder && String(n.props.placeholder).toLowerCase().includes('search'))[0];
+  expect(input).toBeTruthy();
+  const expectations: [string, string][] = [
+    ['12*7', '84'],
+    ['red', 'YouTube'],
+    ['shopping', 'Amazon Shopping'],
+    ['yt cats', 'YouTube: cats'],
+    ['wifi', 'Wi-Fi'],
+  ];
+  for (const [q, want] of expectations) {
+    await ReactTestRenderer.act(async () => {
+      input.props.onChangeText(q);
+      await flush();
+    });
+    expect(text()).toContain(want);
+  }
+});

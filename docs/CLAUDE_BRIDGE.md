@@ -1,0 +1,196 @@
+# Claude bridge
+
+Lancher can be driven by Claude from the phone's own shell (the Phone connector, Termux, adb or
+Shizuku). Claude sends JSON commands as Android broadcasts and Lancher answers in the same call.
+With it Claude can read your layout, build folders, sort apps into categories, change the theme,
+grid and gestures, and set wallpapers and icons.
+
+## Turn it on
+
+1. Open Lancher › Settings › **Claude bridge** and switch it on.
+2. A random token is made for you. Tap **Share setup message** and paste it into your chat with
+   Claude. Anyone without the token is refused.
+3. Optional: tap **Allow images from your phone** so Claude can use your photos as wallpapers and
+   icons.
+
+**New token** in the same page makes old ones stop working at once.
+
+## Sending a command
+
+```sh
+am broadcast -p com.lancher -a com.lancher.COMMAND \
+  --es token "$TOKEN" \
+  --es cmd '{"cmd":"get_state"}'
+```
+
+The answer is the `data="…"` part of the output:
+
+```
+Broadcasting: Intent { act=com.lancher.COMMAND flg=0x400000 pkg=com.lancher (has extras) }
+Broadcast completed: result=1, data="{"ok":true,"settings":{…}}"
+```
+
+- `ok` is `true` on success. On failure you get `{"ok":false,"error":"…"}` with the reason.
+- Lancher must be running (press Home once after a reboot). Answers time out after 9 seconds.
+- If quoting gets awkward, send the JSON base64-encoded as `cmd64` instead of `cmd`:
+
+```sh
+CMD=$(printf '%s' '{"cmd":"create_folder","name":"Shop","apps":["Amazon","SHEIN","Temu"]}' | base64 -w0)
+am broadcast -p com.lancher -a com.lancher.COMMAND --es token "$TOKEN" --es cmd64 "$CMD"
+```
+
+`tools/lancher.sh` wraps this. Put the token in `LANCHER_TOKEN` and run
+`tools/lancher.sh '{"cmd":"help"}'`. It prints only the JSON answer.
+
+Commands that change something show a short "Claude: …" note on the phone.
+
+## Referring to things
+
+- **Apps.** An app name (`"WhatsApp"`, matched loosely: `"whats"` works), a package name
+  (`"com.whatsapp"`) or the exact `key` from `list_apps`. Names you gave apps with `rename_app`
+  also match.
+- **Folders.** The folder name or its `id`.
+- **Categories.** The category name (`"Shopping"`) or its `id` (`"shopping"`).
+- **Home cells.** Numbered row by row from 0: `index = row * homeColumns + col`. `get_state` lists
+  every cell with its row and column.
+
+## Commands
+
+### Reading
+
+| Command | Arguments | Returns |
+|---|---|---|
+| `help` | | every command, grouped |
+| `ping` | | `{"pong":true}` |
+| `get_state` | | settings, home cells, dock, folders, categories, hidden apps, renames, widgets |
+| `list_apps` | `filter?`, `category?`, `color?` | name, package, key, icon colours, categories |
+| `get_app` | `app` | everything Lancher knows about one app |
+| `list_icon_packs` | | installed icon packs (use the `pkg` with `set_settings`) |
+| `list_widget_providers` | | widgets that can be added (adding one needs the phone) |
+
+`color` is one of: `red orange yellow brown green teal blue purple pink white gray black`.
+
+### Apps
+
+| Command | Arguments |
+|---|---|
+| `launch` | `app` |
+| `hide` / `unhide` | `app` or `apps: [...]` |
+| `rename_app` | `app`, `name` (`null` restores the real name) |
+| `set_icon` | `app` and one of `url`, `path` (a picture), or `text` (1–3 letters or an emoji) with optional `bg`, `fg` colours |
+| `reset_icon` | `app` |
+
+### Home and dock
+
+| Command | Arguments |
+|---|---|
+| `pin` | `app`, `where: "home" \| "dock"`, `index?` (first free cell if left out) |
+| `unpin` | `app`, `where?` (both if left out) |
+| `move` | `from: {area, index}`, `to: {area, index}`. `area` is `"home"` or `"dock"`. Dropping an app on another app makes a folder; otherwise the two swap. |
+| `set_home` | `items: [...]` replaces the whole grid, row by row. Each item is an app, `{"folder":"Name"}` or `null` for an empty cell. |
+| `set_dock` | `apps: [...]` |
+| `reset_home` | empties the home grid and removes all folders (apps stay installed) |
+| `go_home` | closes the drawer and any open panels |
+
+### Folders
+
+| Command | Arguments |
+|---|---|
+| `create_folder` | `name`, `apps: [...]` (2 or more), `index?`, `color?` |
+| `rename_folder` | `folder`, `name` |
+| `set_folder_color` | `folder`, `color` (`"#hex"`) |
+| `add_to_folder` | `folder`, `app` or `apps` |
+| `remove_from_folder` | `folder`, `app`, `to_home?` (default `true`) |
+| `delete_folder` | `folder`, `keep_apps?` (default `true`: its apps go back on the home screen) |
+
+### Categories
+
+Categories are the groups in the drawer (Shopping, Social, Games and so on). Apps are sorted into
+them automatically from the Android app category and each category's keywords. A category set by
+hand, by you or by Claude, always wins over the automatic one.
+
+| Command | Arguments |
+|---|---|
+| `create_category` | `name`, `emoji?`, `color?`, `keywords?: [...]` |
+| `update_category` | `category`, then any of `name`, `emoji`, `color`, `keywords` |
+| `delete_category` | `category` |
+| `assign_category` | `app` or `apps`, `category` |
+| `unassign_category` | `app` or `apps`, `category` |
+| `set_app_categories` | `app`, `categories: [...]` (exact list) or `null` (back to automatic) |
+
+### Look and layout
+
+| Command | Arguments |
+|---|---|
+| `set_settings` (alias `set_layout`) | `patch: {...}` with any settings below. Nested objects merge. |
+| `set_wallpaper` | `url` or `path`, `target?: "home" \| "lock" \| "both"` (default `home`) |
+| `set_wallpaper_gradient` | `colors: ["#hex", ...]`, `angle?` (degrees, default 135), `target?` |
+| `remove_widget` | `id` (from `get_state`) |
+
+Settings keys:
+
+| Key | Values |
+|---|---|
+| `theme` | `system light dark amoled` |
+| `accent` | `"wallpaper"` (Material You) or `"#hex"` |
+| `glass`, `blurWallpaper` | `true` / `false` |
+| `font` | `system light thin condensed medium serif mono casual` |
+| `iconShape` | `system circle squircle rounded square teardrop` |
+| `iconPack` | `""` (none) or an icon pack package |
+| `iconSize` | number, about 40–72 |
+| `showLabels` | `true` / `false` |
+| `homeColumns`, `homeRows`, `dockCount`, `drawerColumns` | numbers |
+| `clockStyle` | `big stacked minimal analog none` |
+| `clock24h`, `showSeconds`, `showGreeting`, `showBattery`, `showAlarm` | `true` / `false` |
+| `weather` | `{enabled, city, lat, lon, unit: "c" \| "f"}` |
+| `drawerSort` | `az usage recent` |
+| `showSuggestions`, `smartCategories`, `hiddenLock`, `searchContacts` | `true` / `false` |
+| `badges` | `off dot count` |
+| `gestures` | `{doubleTap, swipeDown, swipeLeft, swipeRight}`, each `{type}` or `{type:"app", app:"<key>"}` |
+| `webEngine` | `google duckduckgo bing brave` |
+
+Gesture types: `none lock notifications quickSettings recents drawer search settings screenshot
+powerMenu app`.
+
+The bridge's own settings (on/off, token) cannot be changed through the bridge.
+
+### Backup
+
+| Command | Arguments |
+|---|---|
+| `export_layout` | returns `state`, the whole layout without the token or usage history |
+| `import_layout` | `state` from `export_layout` |
+
+## Examples
+
+```jsonc
+// Everything that is a shopping app, by category
+{"cmd":"list_apps","category":"Shopping"}
+
+// All apps with a mostly red icon
+{"cmd":"list_apps","color":"red"}
+
+// A folder of shopping apps on the second row
+{"cmd":"create_folder","name":"Shop","apps":["Amazon","SHEIN","Temu"],"index":4,"color":"#f97316"}
+
+// A new category and two apps in it
+{"cmd":"create_category","name":"Uni","emoji":"🎓","color":"#6366f1","keywords":["moodle","teams"]}
+{"cmd":"assign_category","apps":["Moodle","Teams"],"category":"Uni"}
+
+// Dark theme, round icons, 5 columns, analog clock
+{"cmd":"set_settings","patch":{"theme":"dark","iconShape":"circle","homeColumns":5,"clockStyle":"analog"}}
+
+// A sunset gradient on both screens
+{"cmd":"set_wallpaper_gradient","colors":["#ff7e5f","#feb47b","#6a3093"],"angle":160,"target":"both"}
+
+// Double-tap opens the camera
+{"cmd":"set_settings","patch":{"gestures":{"doubleTap":{"type":"app","app":"com.android.camera"}}}}
+```
+
+## Notes for Claude
+
+- Start with `get_state` and `list_apps` to see what is there, and use the names they return.
+- `set_home` replaces the whole grid: read `get_state` first and keep what the user did not ask to
+  change.
+- Put a folder's apps in one call: `create_folder` with all of them.
+- Lancher never uninstalls apps, and nothing here can.

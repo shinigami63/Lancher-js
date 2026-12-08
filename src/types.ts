@@ -1,0 +1,202 @@
+export type ColorFamily =
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'brown'
+  | 'green'
+  | 'teal'
+  | 'blue'
+  | 'purple'
+  | 'pink'
+  | 'white'
+  | 'gray'
+  | 'black';
+
+export interface AppInfo {
+  key: string;
+  pkg: string;
+  activity: string;
+  label: string;
+  icon: string;
+  color: string;
+  colors: ColorFamily[];
+  sysCategory: string | null;
+  installed: number;
+  updated: number;
+  system: boolean;
+  work: boolean;
+}
+
+export type HomeItem = {type: 'app'; key: string} | {type: 'folder'; id: string};
+
+export interface Folder {
+  id: string;
+  name: string;
+  apps: string[];
+  color?: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  emoji: string;
+  color: string;
+  /** Words matched against app names / package names to auto-fill this category. */
+  keywords: string[];
+  /** Android's own app categories (game, social...) that map here. */
+  sys: string[];
+}
+
+export type CustomIcon =
+  | {type: 'image'; uri: string}
+  | {type: 'text'; text: string; bg: string; fg: string};
+
+export type GestureActionType =
+  | 'none'
+  | 'lock'
+  | 'notifications'
+  | 'quickSettings'
+  | 'recents'
+  | 'drawer'
+  | 'search'
+  | 'settings'
+  | 'screenshot'
+  | 'powerMenu'
+  | 'app';
+
+export interface GestureAction {
+  type: GestureActionType;
+  app?: string;
+}
+
+export type ThemeMode = 'system' | 'light' | 'dark' | 'amoled';
+export type IconShape = 'system' | 'circle' | 'squircle' | 'rounded' | 'square' | 'teardrop';
+export type ClockStyle = 'big' | 'stacked' | 'minimal' | 'analog' | 'none';
+export type FontChoice = 'system' | 'light' | 'thin' | 'condensed' | 'medium' | 'serif' | 'mono' | 'casual';
+export type DrawerSort = 'az' | 'usage' | 'recent';
+
+export interface Settings {
+  theme: ThemeMode;
+  /** 'wallpaper' = Material You colours from the wallpaper, otherwise a hex colour. */
+  accent: string;
+  glass: boolean;
+  blurWallpaper: boolean;
+  font: FontChoice;
+  iconShape: IconShape;
+  iconPack: string;
+  iconSize: number;
+  showLabels: boolean;
+  homeColumns: number;
+  homeRows: number;
+  dockCount: number;
+  drawerColumns: number;
+  clockStyle: ClockStyle;
+  clock24h: boolean;
+  showSeconds: boolean;
+  showGreeting: boolean;
+  showBattery: boolean;
+  showAlarm: boolean;
+  weather: {
+    enabled: boolean;
+    city: string;
+    lat: number | null;
+    lon: number | null;
+    unit: 'c' | 'f';
+  };
+  drawerSort: DrawerSort;
+  showSuggestions: boolean;
+  smartCategories: boolean;
+  hiddenLock: boolean;
+  badges: 'off' | 'dot' | 'count';
+  gestures: {
+    doubleTap: GestureAction;
+    swipeDown: GestureAction;
+    swipeLeft: GestureAction;
+    swipeRight: GestureAction;
+  };
+  searchContacts: boolean;
+  webEngine: 'google' | 'duckduckgo' | 'bing' | 'brave';
+  bridge: {enabled: boolean; token: string};
+  onboarded: boolean;
+}
+
+export interface UsageStat {
+  count: number;
+  last: number;
+  hours: number[];
+}
+
+export interface WidgetEntry {
+  id: number;
+  provider: string;
+  label: string;
+  height: number;
+}
+
+export interface LauncherState {
+  version: number;
+  settings: Settings;
+  /** Home grid, row by row; null = empty cell. */
+  home: (HomeItem | null)[];
+  dock: (string | null)[];
+  folders: Record<string, Folder>;
+  categories: Category[];
+  /** Manual category choice per app; overrides automatic sorting for that app. */
+  appCategories: Record<string, string[]>;
+  hidden: string[];
+  renames: Record<string, string>;
+  customIcons: Record<string, CustomIcon>;
+  usage: Record<string, UsageStat>;
+  widgets: WidgetEntry[];
+}
+
+export interface Shortcut {
+  id: string;
+  pkg: string;
+  label: string;
+  icon?: string;
+}
+
+export interface Contact {
+  id: string;
+  name: string;
+  number: string;
+  photo?: string;
+}
+
+export interface MaterialColors {
+  accent1?: string[];
+  accent2?: string[];
+  accent3?: string[];
+  neutral1?: string[];
+  neutral2?: string[];
+  primary?: string;
+  darkText?: boolean;
+}
+
+export interface SystemInfo {
+  battery?: number;
+  charging?: boolean;
+  nextAlarm?: number;
+  defaultLauncher?: boolean;
+  sdk?: number;
+  accessibility?: boolean;
+  notificationAccess?: boolean;
+  contacts?: boolean;
+}
+
+export interface WidgetProvider {
+  provider: string;
+  pkg: string;
+  label: string;
+  app: string;
+  minWidth: number;
+  minHeight: number;
+  preview?: string;
+}
+
+export interface IconPackInfo {
+  pkg: string;
+  label: string;
+  icon?: string;
+}
