@@ -60,6 +60,15 @@ Broadcast completed: result=1, data="{"ok":true,…}"
   am broadcast -p com.lancher -a com.lancher.COMMAND --es token "TOKEN" --es cmd64 "$CMD"
   ```
 
+- **From the Phone connector (Termux)**, `am` often prints no answer. Send it through Shizuku
+  instead, with input closed so it doesn't hang:
+
+  ```sh
+  C=$(printf '%s' '{"cmd":"get_state"}' | base64 -w0)
+  rish -c "am broadcast -p com.lancher -a com.lancher.COMMAND --es token TOKEN --es cmd64 $C" </dev/null
+  ```
+
+  If the call still sits there, press Ctrl-C (the connector's interrupt tool) to flush the output.
 - If `am` fails with a permission error about users ("asks to run as user -2" or
   INTERACT_ACROSS_USERS), add `--user 0` after `broadcast`. If it still fails, run it through
   Shizuku (shell identity) or adb.
@@ -141,7 +150,7 @@ The bridge deliberately can't do these. Tell the user the taps (see `references/
 | No `data=` in the output, `result=0` | Lancher is not installed, or the package/action is misspelt |
 | Permission denial from `am` | Add `--user 0`, or run through Shizuku / adb |
 | `No app matches "…"` | Run `list_apps {filter:"…"}` and use the package name |
-| `am` prints nothing in Termux | Run it through Shizuku: `rish -c "am broadcast …" </dev/null` |
+| `am` prints nothing in Termux | Run it through Shizuku with `rish` (see Sending a command) |
 | A command is unknown | Older build on the phone: run `help`, or update via Settings › Updates |
 
 ## Updating Lancher and setting it as default
