@@ -117,6 +117,15 @@ export function hoursFor(w: Weather, day: number): HourForecast[] {
   return w.hours.filter(h => h.time.slice(0, 10) === date);
 }
 
+/** The most likely rain, the total and the worst weather over some hours. */
+export function outlook(hours: HourForecast[]): {chance: number; rain: number; code: number} {
+  return {
+    chance: Math.max(0, ...hours.map(h => h.chance)),
+    rain: hours.reduce((sum, h) => sum + h.rain, 0),
+    code: Math.max(0, ...hours.map(h => h.code)),
+  };
+}
+
 export function hourLabel(time: string, clock24h: boolean): string {
   const h = Number(time.slice(11, 13));
   if (clock24h) {

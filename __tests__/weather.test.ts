@@ -1,4 +1,4 @@
-import {hourLabel, hoursFor, parseForecast, rainSummary} from '../src/utils/weather';
+import {hourLabel, hoursFor, outlook, parseForecast, rainSummary} from '../src/utils/weather';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const time = Array.from({length: 48}, (_, i) => `2026-12-${i < 24 ? '08' : '09'}T${pad(i % 24)}:00`);
@@ -39,4 +39,10 @@ it('says when it will rain, in the hour it falls', () => {
 it('formats hours both ways', () => {
   expect(hourLabel('2026-12-08T00:00', false)).toBe('12 AM');
   expect(hourLabel('2026-12-08T15:00', true)).toBe('15:00');
+});
+
+it('leaves out rain that has already fallen', () => {
+  const evening = hoursFor(w, 0).filter(h => h.time >= '2026-12-08T19:00' && h.time < '2026-12-09');
+  expect(outlook(evening)).toEqual({chance: 10, rain: 0, code: 61});
+  expect(outlook(hoursFor(w, 0))).toEqual({chance: 80, rain: 3, code: 61});
 });

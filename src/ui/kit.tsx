@@ -90,6 +90,7 @@ export function Sheet({
   contentStyle,
   toEnd,
   swipeDown,
+  solid,
 }: {
   title?: string;
   children: React.ReactNode;
@@ -103,6 +104,8 @@ export function Sheet({
   toEnd?: boolean;
   /** A swipe down closes the panel (from anywhere while its content is at the top). */
   swipeDown?: boolean;
+  /** No glass: for dense panels that open over the clock. */
+  solid?: boolean;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -148,7 +151,7 @@ export function Sheet({
           style={[
             styles.sheet,
             {
-              backgroundColor: overWidgets ? withAlpha(t.panelStrong, 1) : t.panelStrong,
+              backgroundColor: solid || overWidgets ? withAlpha(t.panelStrong, 1) : t.panelStrong,
               borderColor: t.panelBorder,
               paddingBottom: lift ? 8 : insets.bottom + 8,
               opacity: anim,

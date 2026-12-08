@@ -4,7 +4,7 @@ import {refreshWeather} from '../bootstrap';
 import {native} from '../native';
 import {launcher, runtime} from '../store/store';
 import {useTheme} from '../theme';
-import {amount, describeWeather, hourLabel, hoursFor, rainSummary} from '../utils/weather';
+import {amount, describeWeather, hourLabel, hoursFor, outlook, rainSummary} from '../utils/weather';
 import {Sheet, Txt} from './kit';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -43,7 +43,7 @@ export function WeatherPanel() {
 
   if (!w || !info) {
     return (
-      <Sheet title={st.weather.city} right={refresh} swipeDown>
+      <Sheet title={st.weather.city} right={refresh} swipeDown solid>
         <Txt dim style={styles.empty}>
           No forecast yet. Check your connection.
         </Txt>
@@ -54,10 +54,14 @@ export function WeatherPanel() {
   const today = day === 0;
   const look = today ? describeWeather(w.code, w.isDay) : describeWeather(info.code, true);
   const hours = hoursFor(w, day);
+  // The same hours as on screen, so a wet morning that has passed does not read as rain to come.
+  const shown = outlook(hours);
+  const rainy = hours.some(h => h.rain > 0);
+  const tonight = outlook(hoursFor(w, 0).filter(h => h.time.slice(0, 10) === w.days[0].date));
   const speed = w.unit === 'f' ? 'mph' : 'km/h';
   const stats = [
-    {label: 'Rain chance', value: `${info.chance}%`},
-    {label: today ? 'Rain today' : 'Rain total', value: amount(info.rain, w.unit)},
+    {label: 'Rain chance', value: `${shown.chance}%`},
+    {label: today ? 'Rain, next 24h' : 'Rain total', value: amount(shown.rain, w.unit)},
     {label: 'Wind up to', value: `${info.wind} ${speed}`},
     {label: 'UV index', value: String(info.uv)},
     {label: 'Sunrise', value: clock(info.sunrise, st.clock24h)},
@@ -65,7 +69,7 @@ export function WeatherPanel() {
   ];
 
   return (
-    <Sheet title={st.weather.city} right={refresh} swipeDown>
+    <Sheet title={st.weather.city} right={refresh} swipeDown solid>
       <View style={styles.now}>
         <Txt size={54} weight="light" style={styles.bigTemp}>
           {today ? w.temp : info.max}°
@@ -106,9 +110,11 @@ export function WeatherPanel() {
               <Txt size={12} color={h.chance >= 50 ? t.text : t.textDim}>
                 {h.chance}%
               </Txt>
-              <Txt size={11} faint>
-                {h.rain > 0 ? amount(h.rain, w.unit) : ' '}
-              </Txt>
+              {rainy ? (
+                <Txt size={11} faint>
+                  {h.rain > 0 ? amount(h.rain, w.unit) : ' '}
+                </Txt>
+              ) : null}
             </View>
           ))}
         </ScrollView>
@@ -128,31 +134,34 @@ export function WeatherPanel() {
       </View>
 
       <View style={[styles.card, {backgroundColor: t.chip}]}>
-        {w.days.map((d, i) => (
-          <Pressable
-            key={d.date}
-            onPress={() => {
-              native.haptic('tick');
-              setPicked(i);
-            }}
-            style={[styles.day, i === day && {backgroundColor: t.chipActive}]}>
-            <Txt size={14.5} style={styles.dayName}>
-              {dayName(d.date, i)}
-            </Txt>
-            <Txt size={17} style={styles.dayIcon}>
-              {describeWeather(d.code, true).icon}
-            </Txt>
-            <Txt size={13} dim style={styles.dayChance}>
-              {d.chance >= 20 ? `${d.chance}%` : ''}
-            </Txt>
-            <Txt size={14.5} dim>
-              {d.min}°
-            </Txt>
-            <Txt size={14.5} weight="strong" style={styles.dayMax}>
-              {d.max}°
-            </Txt>
-          </Pressable>
-        ))}
+        {w.days.map((d, i) => {
+          const ahead = i === 0 ? tonight : d;
+          return (
+            <Pressable
+              key={d.date}
+              onPress={() => {
+                native.haptic('tick');
+                setPicked(i);
+              }}
+              style={[styles.day, i === day && {backgroundColor: t.chipActive}]}>
+              <Txt size={14.5} style={styles.dayName}>
+                {dayName(d.date, i)}
+              </Txt>
+              <Txt size={17} style={styles.dayIcon}>
+                {describeWeather(ahead.code, true).icon}
+              </Txt>
+              <Txt size={13} dim style={styles.dayChance}>
+                {ahead.chance >= 20 ? `${ahead.chance}%` : ''}
+              </Txt>
+              <Txt size={14.5} dim>
+                {d.min}°
+              </Txt>
+              <Txt size={14.5} weight="strong" style={styles.dayMax}>
+                {d.max}°
+              </Txt>
+            </Pressable>
+          );
+        })}
       </View>
     </Sheet>
   );
@@ -172,7 +181,8 @@ const styles = StyleSheet.create({
   card: {borderRadius: 20, overflow: 'hidden', marginTop: 12},
   rain: {paddingHorizontal: 16, paddingVertical: 12},
   hours: {paddingHorizontal: 6, paddingVertical: 12},
-  hour: {width: 58, alignItems: 'center', gap: 4},
+  // Narrow enough that part of a seventh hour shows, so the row reads as scrollable.
+  hour: {width: 54, alignItems: 'center', gap: 4},
   hourIcon: {includeFontPadding: false},
   track: {width: 8, height: BAR, borderRadius: 4, justifyContent: 'flex-end', overflow: 'hidden'},
   fill: {width: 8, borderRadius: 4},
