@@ -87,6 +87,8 @@ export interface Settings {
   iconPack: string;
   iconSize: number;
   showLabels: boolean;
+  /** The A–Z slider on the right edge of the home screen (the drawer always has it). */
+  homeAlphabet: boolean;
   homeColumns: number;
   homeRows: number;
   dockCount: number;

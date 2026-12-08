@@ -1,5 +1,5 @@
-import React, {useEffect, useRef} from 'react';
-import {Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions} from 'react-native';
+import React from 'react';
+import {Animated, Pressable, StyleSheet, View, useWindowDimensions} from 'react-native';
 import {native} from '../native';
 import {addToFolder, deleteFolder, launch, updateFolder} from '../store/actions';
 import {closeOverlay, launcher, openOverlay, runtime} from '../store/store';
@@ -7,7 +7,7 @@ import {useTheme} from '../theme';
 import type {AppInfo} from '../types';
 import {PALETTE} from '../utils/colors';
 import {AppIcon} from './AppIcon';
-import {Txt} from './kit';
+import {Txt, useArrival} from './kit';
 
 export function FolderView({id}: {id: string}) {
   const t = useTheme();
@@ -16,11 +16,7 @@ export function FolderView({id}: {id: string}) {
   const apps = runtime.use(s => s.apps);
   const showLabels = launcher.use(s => s.settings.showLabels);
   const iconSize = launcher.use(s => s.settings.iconSize);
-  const anim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(anim, {toValue: 1, duration: 230, easing: Easing.out(Easing.back(1.2)), useNativeDriver: true}).start();
-  }, [anim]);
+  const anim = useArrival(360);
 
   if (!folder) {
     return null;
@@ -86,7 +82,7 @@ export function FolderView({id}: {id: string}) {
               backgroundColor: t.panel,
               borderColor: folder.color ?? t.panelBorder,
               opacity: anim,
-              transform: [{scale: anim.interpolate({inputRange: [0, 1], outputRange: [0.85, 1]})}],
+              transform: [{scale: anim.interpolate({inputRange: [0, 1], outputRange: [0.82, 1]})}],
             },
           ]}>
           <View style={styles.titleRow}>

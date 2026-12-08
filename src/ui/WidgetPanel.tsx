@@ -363,18 +363,8 @@ function Panel({side, open, shown}: {side: PanelSide; open: boolean; shown: bool
       PanResponder.create({
         onMoveShouldSetPanResponderCapture: (_e, g) =>
           !!runtime.get().panel?.open && g.dx * live.current.dir > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
-        onPanResponderMove: (_e, g) => {
-          panelProgress.setValue(1 - Math.min(1, Math.max(0, g.dx * live.current.dir) / live.current.width));
-        },
-        onPanResponderRelease: (_e, g) => {
-          const L = live.current;
-          if (g.dx * L.dir > L.width * 0.28 || g.vx * L.dir > 0.4) {
-            closePanel();
-          } else {
-            openPanel(L.side);
-          }
-        },
-        onPanResponderTerminate: () => openPanel(live.current.side),
+        // A short swipe is enough: the panel glides away by itself.
+        onPanResponderGrant: () => closePanel(),
         onPanResponderTerminationRequest: () => false,
       }),
     [],

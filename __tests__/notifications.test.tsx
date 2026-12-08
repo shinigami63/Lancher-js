@@ -104,8 +104,12 @@ function press(label: string) {
 
 async function openMenu(data: AppNotifications) {
   mockNative.getNotifications.mockImplementation(() => Promise.resolve(JSON.stringify(data)));
+  // The menu from before eases out first.
   await ReactTestRenderer.act(async () => {
     closeAllOverlays();
+    await flush(300);
+  });
+  await ReactTestRenderer.act(async () => {
     openOverlay({type: 'appMenu', key: mockWhatsApp.key, area: 'drawer'});
     await flush();
   });
