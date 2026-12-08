@@ -1,0 +1,61 @@
+import type {TurboModule} from 'react-native';
+import {TurboModuleRegistry} from 'react-native';
+
+/**
+ * Native side of the launcher. Complex values cross the bridge as JSON strings
+ * so the spec stays simple and stable; see src/native.ts for the typed wrapper.
+ */
+export interface Spec extends TurboModule {
+  // ---- persistence ----
+  loadState(): string;
+  saveState(json: string): void;
+
+  // ---- apps ----
+  getApps(optionsJson: string): Promise<string>;
+  launchApp(key: string): Promise<boolean>;
+  openAppInfo(key: string): void;
+  uninstallApp(pkg: string): void;
+  getShortcuts(key: string): Promise<string>;
+  launchShortcut(pkg: string, id: string): Promise<boolean>;
+  getIconPacks(): Promise<string>;
+  processCustomIcon(source: string, shape: string): Promise<string>;
+  pickImage(): Promise<string>;
+
+  // ---- system / look ----
+  getMaterialColors(): string;
+  getSystemInfo(): string;
+  setWallpaperBlur(radius: number): void;
+  setWallpaperFromSource(source: string, target: string): Promise<boolean>;
+  setWallpaperGradient(colorsJson: string, angle: number, target: string): Promise<boolean>;
+  openSystem(kind: string): void;
+  isDefaultLauncher(): boolean;
+  haptic(kind: string): void;
+  openUrl(url: string): Promise<boolean>;
+
+  // ---- gestures / permissions ----
+  performAction(action: string): Promise<boolean>;
+  isAccessibilityEnabled(): boolean;
+  isNotificationAccessEnabled(): boolean;
+  authenticate(title: string): Promise<boolean>;
+
+  // ---- search ----
+  searchContacts(query: string): Promise<string>;
+
+  // ---- badges ----
+  getBadges(): string;
+
+  // ---- widgets ----
+  getWidgetProviders(): Promise<string>;
+  addWidget(provider: string): Promise<number>;
+  removeWidget(id: number): void;
+
+  // ---- backup ----
+  exportBackup(fileName: string, json: string): Promise<string>;
+  importBackup(): Promise<string>;
+
+  // ---- Claude bridge ----
+  setBridgeConfig(enabled: boolean, token: string): void;
+  bridgeRespond(requestId: string, json: string): void;
+}
+
+export default TurboModuleRegistry.getEnforcing<Spec>('Lancher');

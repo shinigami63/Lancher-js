@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Lancher</string>
+    <string name="gesture_service_label">Lancher gestures</string>
+    <string name="gesture_service_description">Lets Lancher lock the screen with a double tap and open notifications, quick settings or recent apps from home screen gestures. Lancher does not read or collect what is on your screen.</string>
+</resources>
