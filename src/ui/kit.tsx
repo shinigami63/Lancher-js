@@ -1,7 +1,8 @@
-import React, {createContext, useContext, useEffect, useRef} from 'react';
+import React, {createContext, useContext, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {
   Animated,
   Easing,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleProp,
@@ -57,6 +58,25 @@ export function useArrival(duration = 380) {
   return anim;
 }
 
+/**
+ * How far the keyboard reaches up from the bottom of the screen (0 when closed). The window is
+ * edge to edge, so Android never resizes it for the keyboard: a panel has to move itself.
+ */
+function useKeyboardLift() {
+  const insets = useSafeAreaInsets();
+  const [height, setHeight] = useState(() => Keyboard.metrics()?.height ?? 0);
+  useEffect(() => {
+    const on = Keyboard.addListener('keyboardDidShow', e => setHeight(e.endCoordinates.height));
+    const off = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
+    return () => {
+      on.remove();
+      off.remove();
+    };
+  }, []);
+  // The reported height leaves out the navigation bar under the keyboard.
+  return height > 0 ? height + insets.bottom : 0;
+}
+
 /** Panel that slides up from the bottom (or fills the screen with `full`). */
 export function Sheet({
   title,
@@ -67,6 +87,7 @@ export function Sheet({
   right,
   onBack,
   contentStyle,
+  toEnd,
 }: {
   title?: string;
   children: React.ReactNode;
@@ -76,58 +97,84 @@ export function Sheet({
   right?: React.ReactNode;
   onBack?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
+  /** Keep the bottom of the content in view, where the reply box is. */
+  toEnd?: boolean;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   // With widgets behind it the sheet is solid: a player or a bright panel would show through.
   const overWidgets = runtime.use(s => !!s.panel?.open || !!s.media);
   const anim = useArrival();
-  const Body = scroll ? ScrollView : View;
+  const lift = useKeyboardLift();
+  // The panel glides to its new place when the keyboard opens or closes.
+  const glide = useRef(new Animated.Value(0)).current;
+  const lastLift = useRef(lift);
+  useLayoutEffect(() => {
+    glide.setValue(lift - lastLift.current);
+    lastLift.current = lift;
+    Animated.timing(glide, {toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
+  }, [glide, lift]);
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const showEnd = () => {
+    if (toEnd) {
+      scroller.current?.scrollToEnd({animated: false});
+    }
+  };
   return (
     <View style={StyleSheet.absoluteFill}>
       <Animated.View style={[StyleSheet.absoluteFill, {backgroundColor: t.scrim, opacity: anim}]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
-      <Animated.View
-        style={[
-          styles.sheet,
-          {
-            backgroundColor: overWidgets ? withAlpha(t.panelStrong, 1) : t.panelStrong,
-            borderColor: t.panelBorder,
-            paddingBottom: insets.bottom + 8,
-            opacity: anim,
-            transform: [{translateY: anim.interpolate({inputRange: [0, 1], outputRange: [full ? 44 : 120, 0]})}],
-          },
-          full ? {top: 0, paddingTop: insets.top + 4, borderTopLeftRadius: 0, borderTopRightRadius: 0} : {maxHeight: '88%'},
-        ]}>
-        {!full && <View style={[styles.grabber, {backgroundColor: t.textFaint}]} />}
-        {(title || onBack || right) && (
-          <View style={styles.header}>
-            {onBack ? (
-              <Pressable hitSlop={12} onPress={onBack} style={styles.headerBtn}>
-                <Txt size={22}>‹</Txt>
-              </Pressable>
-            ) : null}
-            <Txt size={20} weight="strong" style={styles.headerTitle} numberOfLines={1}>
-              {title}
-            </Txt>
-            {right}
-            {full && !right ? (
-              <Pressable hitSlop={12} onPress={onClose} style={styles.headerBtn}>
-                <Txt size={18} dim>
-                  ✕
-                </Txt>
-              </Pressable>
-            ) : null}
-          </View>
-        )}
-        <Body
-          style={scroll ? undefined : [styles.flexBody, contentStyle]}
-          contentContainerStyle={scroll ? [styles.body, contentStyle] : undefined}
-          keyboardShouldPersistTaps="handled">
-          {children}
-        </Body>
-      </Animated.View>
+      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, {bottom: lift}]}>
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: overWidgets ? withAlpha(t.panelStrong, 1) : t.panelStrong,
+              borderColor: t.panelBorder,
+              paddingBottom: lift ? 8 : insets.bottom + 8,
+              opacity: anim,
+              transform: [
+                {translateY: Animated.add(anim.interpolate({inputRange: [0, 1], outputRange: [full ? 44 : 120, 0]}), glide)},
+              ],
+            },
+            full ? {top: 0, paddingTop: insets.top + 4, borderTopLeftRadius: 0, borderTopRightRadius: 0} : {maxHeight: '88%'},
+          ]}>
+          {!full && <View style={[styles.grabber, {backgroundColor: t.textFaint}]} />}
+          {(title || onBack || right) && (
+            <View style={styles.header}>
+              {onBack ? (
+                <Pressable hitSlop={12} onPress={onBack} style={styles.headerBtn}>
+                  <Txt size={22}>‹</Txt>
+                </Pressable>
+              ) : null}
+              <Txt size={20} weight="strong" style={styles.headerTitle} numberOfLines={1}>
+                {title}
+              </Txt>
+              {right}
+              {full && !right ? (
+                <Pressable hitSlop={12} onPress={onClose} style={styles.headerBtn}>
+                  <Txt size={18} dim>
+                    ✕
+                  </Txt>
+                </Pressable>
+              ) : null}
+            </View>
+          )}
+          {scroll ? (
+            <ScrollView
+              ref={scroller}
+              onLayout={showEnd}
+              onContentSizeChange={showEnd}
+              contentContainerStyle={[styles.body, contentStyle]}
+              keyboardShouldPersistTaps="handled">
+              {children}
+            </ScrollView>
+          ) : (
+            <View style={[styles.flexBody, contentStyle]}>{children}</View>
+          )}
+        </Animated.View>
+      </View>
     </View>
   );
 }

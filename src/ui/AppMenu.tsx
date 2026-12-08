@@ -137,7 +137,7 @@ export function AppMenu({o}: {o: MenuOverlay}) {
   }
 
   return (
-    <Sheet>
+    <Sheet toEnd={replying}>
       <View style={styles.head}>
         <IconImage app={app} size={52} custom={state.customIcons[app.key]} />
         <View style={styles.headText}>
