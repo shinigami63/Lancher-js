@@ -11,7 +11,7 @@ const SCRIPT = `
   function call(fn){ try { fn(api.state); } catch (e) { send({type:'error', message:String(e && e.message || e)}); } }
   function media(action, value){ send({type:'media', action:action, value:value || 0}); }
   var api = {
-    state: {ready:false, media:null, theme:{}, system:{}, weather:null, place:'home'},
+    state: {ready:false, media:null, theme:{}, system:{}, weather:null, place:'home', newApps:[]},
     on: function(fn){ subs.push(fn); if (api.state.ready) call(fn); },
     media: {
       playPause: function(){ media('playPause'); },

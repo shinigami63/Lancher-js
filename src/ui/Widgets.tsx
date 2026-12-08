@@ -8,6 +8,7 @@ import {useTheme} from '../theme';
 import type {CustomWidget, WidgetPosition, WidgetProvider, WidgetShowWhen} from '../types';
 import {addCustomWidget, changeCustomWidget, deleteCustomWidget} from '../widgets';
 import {NOW_PLAYING_NAME, nowPlayingWidget} from '../widgetTemplates/nowPlaying';
+import {NEW_APPS_NAME, newAppsWidget} from '../widgetTemplates/newApps';
 import {Button, Field, Row, Section, Segmented, Sheet, ToggleRow, Txt} from './kit';
 
 const PLACES: {label: string; value: WidgetPosition}[] = [
@@ -102,6 +103,15 @@ export function WidgetsManager() {
             title="Add “Now playing”"
             subtitle="Media controls that pop up when something plays"
             onPress={() => addCustomWidget(nowPlayingWidget())}
+          />
+        </Section>
+      )}
+      {custom.some(w => w.name === NEW_APPS_NAME) ? null : (
+        <Section>
+          <Row
+            title="Add “New apps”"
+            subtitle="Your latest installs, on the widget panel"
+            onPress={() => addCustomWidget(newAppsWidget())}
           />
         </Section>
       )}

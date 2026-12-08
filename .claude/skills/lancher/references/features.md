@@ -6,7 +6,7 @@ and an app drawer that slides up over it, plus a widget panel that slides in fro
 
 Contents: Home screen · Dock · App drawer · Search · Categories · Icon colours · The
 long-press menu · Notifications and reply · Folders · Hidden apps · Rename and icons ·
-Widgets · Widget panel · Now playing · Gestures · Look · Settings pages · Backup · Updates · Default home app ·
+Widgets · Widget panel · New apps · Now playing · Gestures · Look · Settings pages · Backup · Updates · Default home app ·
 Permissions · Problems
 
 ## Home screen
@@ -140,6 +140,12 @@ From top to bottom:
 - **＋** adds an app widget straight to the panel.
 - **Edit:** drag the round corner to resize (down for taller, sideways for half or full width),
   **‹ ›** change the order, **⌂** sends it to the home screen, **✕** removes it. **Done** ends.
+
+## New apps
+
+- A widget with your latest installs, newest first. Tap one to open it. It joins the widget panel
+  on update; resize or move it there (**Edit**). Removed it? Home screen menu › Widgets › Add
+  “New apps”. Hidden apps never show.
 
 ## Now playing
 

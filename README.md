@@ -15,7 +15,7 @@ the phone's shell.
 - **Widget panel:** swipe sideways for a full screen of widgets, app widgets and your own, each
   half or full width and any height.
 - **Widgets made by Claude:** ask for one in the chat and it appears on your home screen or panel.
-  A **Now playing** media player is built in.
+  A **Now playing** media player and a **New apps** list of your latest installs are built in.
 - **Notifications in the app menu:** long-press an app to see its notifications, one card per
   chat with the recent messages. Reply from there, mark as read, dismiss, or tap to open the chat.
 - **Also:** hidden apps behind your fingerprint, rename apps, custom icons, app shortcuts,
@@ -103,6 +103,6 @@ lower build over a higher one, so to install a hand-made build over a GitHub one
 | `src/store/` | State: layout, settings, categories |
 | `src/utils/` | Search, calculator, categories, colours, weather |
 | `specs/` | Native module and widget view interfaces (codegen) |
-| `src/widgetTemplates/` | Built-in HTML widgets (Now playing) |
+| `src/widgetTemplates/` | Built-in HTML widgets (Now playing, New apps) |
 | `android/app/src/main/java/com/lancher/` | Kotlin: apps and icons, wallpaper, widgets, badges, gestures, media, HTML widgets, bridge, updater |
 | `tools/lancher.sh` | Send a bridge command from the phone shell |

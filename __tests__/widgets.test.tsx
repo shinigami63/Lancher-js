@@ -32,6 +32,8 @@ import {closeAllOverlays, launcher, normalizeState, runtime} from '../src/store/
 import {widgetDocument, widgetShown} from '../src/utils/widgetDoc';
 import {setMedia, widgetMessage} from '../src/widgets';
 import {NOW_PLAYING_NAME, nowPlayingWidget} from '../src/widgetTemplates/nowPlaying';
+import {NEW_APPS_NAME} from '../src/widgetTemplates/newApps';
+import {newApps} from '../src/utils/newApps';
 
 const flush = () => new Promise<void>(r => setTimeout(r, 0));
 
@@ -71,7 +73,7 @@ describe('upgrading from a version without the panel', () => {
 
   it('adds Now playing and takes a free swipe', () => {
     const s = old('none', 'search');
-    expect(s.customWidgets.map(w => w.name)).toEqual([NOW_PLAYING_NAME]);
+    expect(s.customWidgets.map(w => w.name)).toEqual([NOW_PLAYING_NAME, NEW_APPS_NAME]);
     expect(s.settings.gestures.swipeLeft.type).toBe('panel');
     expect(s.settings.gestures.swipeRight.type).toBe('search');
   });
@@ -84,7 +86,7 @@ describe('upgrading from a version without the panel', () => {
 
   it('does not bring a deleted widget back later', () => {
     const s = normalizeState({version: 2, customWidgets: []});
-    expect(s.customWidgets).toEqual([]);
+    expect(s.customWidgets.map(w => w.name)).not.toContain(NOW_PLAYING_NAME);
   });
 });
 
@@ -217,5 +219,28 @@ describe('the widget panel', () => {
     expect(text()).not.toContain('LancherHtmlView');
     await act(() => setMedia(media));
     expect(text()).toContain('LancherHtmlView');
+  });
+});
+
+describe('new apps', () => {
+  const app = (pkg: string, installed: number, extra: Record<string, unknown> = {}) =>
+    ({key: `${pkg}/Main`, pkg, label: pkg, installed, system: false, work: false, icon: `file:///data/files/icons/${pkg}.png`, ...extra}) as any;
+
+  it('lists installs newest first, without system or hidden apps', () => {
+    const list = newApps(
+      [app('old', 1), app('sys', 9, {system: true}), app('secret', 8), app('new', 5), app('new', 5, {key: 'new/Second'})],
+      ['secret/Main'],
+      {'old/Main': 'Renamed'},
+      {},
+    );
+    expect(list.map(a => a.name)).toEqual(['new', 'Renamed']);
+    expect(list[0].icon).toBe('https://widget.lancher.local/icons/new.png');
+  });
+
+  it('joins the panel of an existing layout once', () => {
+    const upgraded = normalizeState({version: 2, customWidgets: [], panelOrder: []});
+    expect(panelItems(upgraded).map(i => i.custom?.name)).toEqual([NEW_APPS_NAME]);
+    const removed = normalizeState({...upgraded, customWidgets: []});
+    expect(removed.customWidgets).toEqual([]);
   });
 });

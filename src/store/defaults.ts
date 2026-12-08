@@ -1,7 +1,7 @@
 import type {Category, LauncherState, Settings} from '../types';
 import {nowPlayingWidget} from '../widgetTemplates/nowPlaying';
 
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 
 export const defaultSettings: Settings = {
   theme: 'system',

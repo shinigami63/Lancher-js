@@ -10,6 +10,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -25,6 +26,8 @@ import com.facebook.react.uimanager.events.Event
 import com.facebook.react.viewmanagers.LancherHtmlViewManagerDelegate
 import com.facebook.react.viewmanagers.LancherHtmlViewManagerInterface
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.File
 import kotlin.math.abs
 
 /**
@@ -33,6 +36,10 @@ import kotlin.math.abs
  * its renderer dies the launcher carries on.
  */
 class HtmlWidgetView(private val reactContext: ThemedReactContext) : FrameLayout(reactContext) {
+  private companion object {
+    val ICON_PATH = Regex("/(icons|custom)/([A-Za-z0-9_-]+\\.png)")
+  }
+
   var html = ""
   /** JSON with the live values (media, theme, battery...) handed to the page. */
   @Volatile var feed = ""
@@ -75,6 +82,19 @@ class HtmlWidgetView(private val reactContext: ThemedReactContext) : FrameLayout
           emit(JSONObject().put("type", "open").put("url", request.url.toString()).toString())
         }
         return true
+      }
+
+      // App icons for widgets that list apps. Only the launcher's own icon pictures are served.
+      override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+        val url = request.url
+        if (url.host != "widget.lancher.local") return null
+        val path = ICON_PATH.matchEntire(url.path.orEmpty()) ?: return null
+        val file = File(reactContext.filesDir, "${path.groupValues[1]}/${path.groupValues[2]}")
+        return try {
+          WebResourceResponse("image/png", null, file.inputStream())
+        } catch (_: Exception) {
+          WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+        }
       }
 
       override fun onPageFinished(view: WebView, url: String?) {

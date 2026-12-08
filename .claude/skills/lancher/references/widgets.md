@@ -59,6 +59,7 @@ lancher.on(function (state) { /* runs now and on every change */ });
 | `system` | `{battery, charging, nextAlarm}` (`nextAlarm` is epoch ms, or missing) |
 | `weather` | `null`, or `{temp, code, isDay, city}` (WMO weather code, the user's unit) |
 | `place` | `"home"` or `"panel"` |
+| `newApps` | up to 24 installed apps, newest first: `{key, name, installed, icon}`. `installed` is epoch ms, `icon` an image URL; apps with a letter icon have `text, bg, fg` instead. System and hidden apps are left out. |
 | `theme` | also set as CSS variables: `--accent --on-accent --text --text-dim --panel --panel-border --chip --home-text` |
 
 | Call | Does |

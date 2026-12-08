@@ -4,6 +4,7 @@ import LancherHtmlView from '../../specs/LancherHtmlViewNativeComponent';
 import {launcher, runtime} from '../store/store';
 import {useTheme} from '../theme';
 import type {CustomWidget, WidgetPlace, WidgetPosition} from '../types';
+import {newApps} from '../utils/newApps';
 import {widgetDocument, widgetShown} from '../utils/widgetDoc';
 import {widgetMessage} from '../widgets';
 
@@ -25,6 +26,11 @@ export function useWidgetFeed(place: WidgetPlace): string {
   const system = runtime.use(s => s.system);
   const weather = runtime.use(s => s.weather);
   const city = launcher.use(s => s.settings.weather.city);
+  const apps = runtime.use(s => s.apps);
+  const hidden = launcher.use(s => s.hidden);
+  const renames = launcher.use(s => s.renames);
+  const customIcons = launcher.use(s => s.customIcons);
+  const recent = useMemo(() => newApps(apps, hidden, renames, customIcons), [apps, hidden, renames, customIcons]);
   return useMemo(
     () =>
       JSON.stringify({
@@ -42,8 +48,9 @@ export function useWidgetFeed(place: WidgetPlace): string {
         },
         system: {battery: system.battery, charging: system.charging, nextAlarm: system.nextAlarm},
         weather: weather ? {temp: weather.temp, code: weather.code, isDay: weather.isDay, city} : null,
+        newApps: recent,
       }),
-    [place, t, media, system.battery, system.charging, system.nextAlarm, weather, city],
+    [place, t, media, system.battery, system.charging, system.nextAlarm, weather, city, recent],
   );
 }
 

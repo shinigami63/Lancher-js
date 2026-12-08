@@ -13,6 +13,7 @@ import type {Weather} from '../utils/weather';
 import {createStore} from './createStore';
 import {createDefaultState, defaultSettings, STATE_VERSION} from './defaults';
 import {refreshNowPlaying} from '../widgetTemplates/nowPlaying';
+import {NEW_APPS_NAME, newAppsWidget} from '../widgetTemplates/newApps';
 
 // ------------------------------------------------------------------ helpers
 
@@ -88,7 +89,19 @@ export function normalizeState(raw: unknown): LauncherState {
   if (Number(raw.version ?? 1) < 2) {
     addPanelGesture(s);
   }
+  if (Number(raw.version ?? 1) < 3) {
+    addNewApps(merged);
+  }
   return merged;
+}
+
+/** Version 3 brought "New apps": it joins the end of the widget panel, once. */
+function addNewApps(state: LauncherState) {
+  const widgets = state.customWidgets;
+  // 12 is MAX_WIDGETS; a widget of the same name is the user's own and stays.
+  if (widgets.length < 12 && !widgets.some(w => w.name.toLowerCase() === NEW_APPS_NAME.toLowerCase())) {
+    state.customWidgets = [...widgets, newAppsWidget()];
+  }
 }
 
 /** Version 2 brought the widget panel: give it a free sideways swipe, without taking one away. */
