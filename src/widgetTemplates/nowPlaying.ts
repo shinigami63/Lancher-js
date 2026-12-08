@@ -41,7 +41,7 @@ const CSS = `
 #artist{font-size:13px;line-height:18px;opacity:.76;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #eq{display:flex;align-items:flex-end;gap:2px;height:11px;flex:none;overflow:hidden;width:0;margin-right:-7px;opacity:0;
   transition:opacity .3s,width .3s,margin .3s}
-#eq i{width:2.5px;height:100%;border-radius:2px;background:var(--accent,#9bbcff);transform-origin:bottom;
+#eq i{width:2.5px;height:100%;border-radius:2px;background:color-mix(in srgb,var(--accent,#9bbcff) 45%,#fff);transform-origin:bottom;
   transform:scaleY(.3);animation:eq .9s ease-in-out infinite alternate;animation-play-state:paused}
 #eq i:nth-child(2){animation-duration:.62s;animation-delay:-.3s}
 #eq i:nth-child(3){animation-duration:.78s;animation-delay:-.55s}
@@ -52,6 +52,7 @@ const CSS = `
 @keyframes swap{0%{opacity:0;translate:0 7px}100%{opacity:1;translate:0 0}}
 #seek{grid-area:seek;min-width:0}
 #bar{position:relative;height:18px;display:flex;align-items:center;touch-action:none}
+#bar::before{content:"";position:absolute;left:-10px;right:-10px;top:-7px;bottom:-6px}
 #track{width:100%;height:4px;border-radius:4px;background:rgba(255,255,255,.24);overflow:hidden;transition:height .15s}
 #fill{height:100%;width:100%;background:#fff;border-radius:4px;transform-origin:left;transform:scaleX(0)}
 #knob{position:absolute;left:0;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;
@@ -174,7 +175,16 @@ const JS = `
   function replay(el){ el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }
   function progress(){
     if (!media || !(media.duration > 0)) { fill.style.transform = 'scaleX(0)'; knob.style.left = '0'; return; }
-    var pos = dragAt !== null ? dragAt : held && Date.now() < held.until ? held.pos : lancher.media.position();
+    var pos = dragAt;
+    if (pos === null) {
+      pos = lancher.media.position();
+      if (held) {
+        // Stay where it was dropped until the player gets there, so the knob never jumps back.
+        var want = held.pos + (media.playing ? Date.now() - held.at : 0);
+        if (Date.now() - held.at > 3000 || Math.abs(pos - want) < 2000) held = null;
+        else pos = Math.min(want, media.duration);
+      }
+    }
     var f = Math.max(0, Math.min(1, pos / media.duration));
     fill.style.transform = 'scaleX(' + f + ')';
     knob.style.left = (f * 100) + '%';
@@ -237,15 +247,19 @@ const JS = `
   bar.addEventListener('pointermove', function(e){ if (dragAt !== null) { dragAt = at(e); progress(); } });
   function release(){
     if (dragAt === null) return;
-    held = {pos: dragAt, until: Date.now() + 1200};
+    held = {pos: dragAt, at: Date.now()};
     lancher.media.seek(dragAt);
     lancher.haptic();
+    drop();
+  }
+  function drop(){
     dragAt = null;
     bar.classList.remove('drag');
     progress();
   }
   bar.addEventListener('pointerup', release);
-  bar.addEventListener('pointercancel', release);
+  // The touch was taken away (the panel scrolled): leave the song where it is.
+  bar.addEventListener('pointercancel', drop);
 
   // Tap the cover or the title to open the player; swipe the card sideways to put it away.
   var down = null;
@@ -290,6 +304,21 @@ const JS = `
 `;
 
 export const NOW_PLAYING_HTML = `<style>${CSS}</style>${BODY}<script>${JS}</script>`;
+
+/** Fingerprints of the players shipped before: a saved copy nobody edited is brought up to date. */
+const OLD_VERSIONS = ['662300cf'];
+
+export function fingerprint(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) {
+    h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  }
+  return h.toString(16);
+}
+
+export function refreshNowPlaying(w: CustomWidget): CustomWidget {
+  return w.id === 'cw_nowplaying' && OLD_VERSIONS.includes(fingerprint(w.html)) ? {...w, html: NOW_PLAYING_HTML} : w;
+}
 
 export function nowPlayingWidget(): CustomWidget {
   return {
