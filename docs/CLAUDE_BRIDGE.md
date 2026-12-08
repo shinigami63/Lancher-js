@@ -146,6 +146,8 @@ Settings keys:
 | `drawerSort` | `az usage recent` |
 | `showSuggestions`, `smartCategories`, `hiddenLock`, `searchContacts` | `true` / `false` |
 | `badges` | `off dot count` |
+| `menuNotifications` | `true` / `false`: notifications and reply in the long-press menu |
+| `updates` | `{autoCheck: true \| false}`: look for new builds by itself |
 | `gestures` | `{doubleTap, swipeDown, swipeLeft, swipeRight}`, each `{type}` or `{type:"app", app:"<key>"}` |
 | `webEngine` | `google duckduckgo bing brave` |
 
