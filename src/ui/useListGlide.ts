@@ -1,18 +1,18 @@
 import {RefObject, useEffect, useRef} from 'react';
 import type {FlatList, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent} from 'react-native';
 
-/** How quickly the list closes in on where the slider points, in ms. Larger is softer. */
-const SOFTNESS = 85;
+/** Stiffness of the spring that carries the list. Larger is quicker. */
+const PULL = 16;
 
 /**
- * Glides a list towards a moving target, a frame at a time. The target can change at any moment
- * and the list just bends towards it, so sliding across letters never jumps or restarts.
+ * Carries a list towards a moving target on a spring, a frame at a time. The target can change at
+ * any moment and the list just bends towards it, so sliding across letters never jumps or restarts.
  * `offsetFor` turns the slider's position into a scroll offset.
  */
 export function useListGlide<T>(listRef: RefObject<FlatList<T> | null>, offsetFor: (position: number, viewport: number) => number) {
   const target = useRef(offsetFor);
   target.current = offsetFor;
-  const g = useRef({position: 0, held: false, frame: 0, y: 0, offset: 0, viewport: 0, content: 0, at: 0});
+  const g = useRef({position: 0, held: false, frame: 0, y: 0, offset: 0, viewport: 0, content: 0, at: 0, speed: 0});
 
   const stop = () => {
     if (g.current.frame) {
@@ -24,16 +24,27 @@ export function useListGlide<T>(listRef: RefObject<FlatList<T> | null>, offsetFo
   const tick = () => {
     const s = g.current;
     const now = Date.now();
-    const dt = Math.min(50, Math.max(8, now - s.at));
+    let time = Math.min(50, Math.max(8, now - s.at)) / 1000;
     s.at = now;
     const max = Math.max(0, s.content - s.viewport);
     const to = Math.max(0, Math.min(max, target.current(s.position, s.viewport)));
-    const left = to - s.y;
-    const done = !s.held && Math.abs(left) < 0.6;
-    if (done || Math.abs(left) >= 0.3) {
-      s.y = done ? to : s.y + left * (1 - Math.exp(-dt / SOFTNESS));
+    const was = s.y;
+    // Small steps keep the spring steady when a frame comes late.
+    while (time > 0) {
+      const h = Math.min(0.008, time);
+      s.speed += (PULL * PULL * (to - s.y) - 2 * PULL * s.speed) * h;
+      s.y += s.speed * h;
+      time -= h;
+    }
+    const resting = Math.abs(to - s.y) < 0.6 && Math.abs(s.speed) < 20;
+    if (resting) {
+      s.y = to;
+      s.speed = 0;
+    }
+    if (Math.abs(s.y - was) >= 0.05) {
       listRef.current?.scrollToOffset({offset: s.y, animated: false});
     }
+    const done = !s.held && resting;
     s.frame = done ? 0 : requestAnimationFrame(tick);
   };
 
@@ -47,6 +58,7 @@ export function useListGlide<T>(listRef: RefObject<FlatList<T> | null>, offsetFo
       s.held = held;
       if (!s.frame) {
         s.y = s.offset;
+        s.speed = 0;
         s.at = Date.now();
         s.frame = requestAnimationFrame(tick);
       }
