@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {refreshWeather} from '../bootstrap';
 import {native} from '../native';
+import {chooseClockStyle} from '../store/actions';
 import {launcher, runtime, toast} from '../store/store';
 import {Theme, useTheme} from '../theme';
 import {describeWeather} from '../utils/weather';
@@ -122,6 +123,10 @@ export function Header() {
   }
 
   const openClock = () => native.openSystem('alarms');
+  const holdClock = () => {
+    native.haptic('long');
+    chooseClockStyle();
+  };
   const big = st.clockStyle === 'big';
   const fontThin = t.font ?? 'sans-serif-thin';
 
@@ -131,16 +136,16 @@ export function Header() {
         <Text style={[styles.greeting, shadow, {color: t.homeTextDim, fontFamily: t.fontLight}]}>{greeting(now.getHours())}</Text>
       ) : null}
       {st.clockStyle === 'analog' ? (
-        <Pressable onPress={openClock} style={styles.analogWrap}>
+        <Pressable testID="clock" onPress={openClock} onLongPress={holdClock} style={styles.analogWrap}>
           <AnalogClock now={now} size={150} t={t} />
         </Pressable>
       ) : st.clockStyle === 'stacked' ? (
-        <Pressable onPress={openClock}>
+        <Pressable testID="clock" onPress={openClock} onLongPress={holdClock}>
           <Text style={[styles.stacked, shadow, {color: t.homeText, fontFamily: t.fontStrong}]}>{pad(time.h)}</Text>
           <Text style={[styles.stacked, styles.stackedMin, shadow, {color: t.accent, fontFamily: t.fontStrong}]}>{pad(time.m)}</Text>
         </Pressable>
       ) : st.clockStyle !== 'none' ? (
-        <Pressable onPress={openClock} style={styles.timeRow}>
+        <Pressable testID="clock" onPress={openClock} onLongPress={holdClock} style={styles.timeRow}>
           <Text
             style={[
               big ? styles.big : styles.minimal,

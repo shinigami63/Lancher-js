@@ -11,8 +11,8 @@ Permissions · Problems
 
 ## Home screen
 
-- **Clock** (big, stacked, minimal, analog or none), greeting, date, weather, battery and next
-  alarm. Change them in Settings › Home screen.
+- **Clock** (big, stacked, minimal, analog or none; long-press it to change the style),
+  greeting, date, weather, battery and next alarm. Change them in Settings › Home screen.
 - **Open the drawer:** swipe up anywhere on the home screen.
 - **Move an app:** long-press it and drag it to an empty cell. Drop it on another app to make
   a folder. Drag it to **✕ Remove** at the top to take it off (it stays in the drawer).

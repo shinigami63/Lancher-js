@@ -2,7 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {PermissionsAndroid, Platform, Share, StyleSheet, View} from 'react-native';
 import {refreshSystem, refreshWeather} from '../bootstrap';
 import {native} from '../native';
-import {chooseWallpaper, GESTURE_LABELS, openDrawer} from '../store/actions';
+import {chooseWallpaper, CLOCK_STYLES, GESTURE_LABELS, openDrawer} from '../store/actions';
 import {createDefaultState} from '../store/defaults';
 import {
   closeOverlay,
@@ -15,7 +15,7 @@ import {
   updateSettings,
 } from '../store/store';
 import {useTheme} from '../theme';
-import type {ClockStyle, FontChoice, GestureAction, IconPackInfo, IconShape, Settings as S} from '../types';
+import type {FontChoice, GestureAction, IconPackInfo, IconShape, Settings as S} from '../types';
 import {PALETTE} from '../utils/colors';
 import {SHORTCUT_HELP} from '../utils/search';
 import {geocode} from '../utils/weather';
@@ -262,13 +262,6 @@ function ColorRow({value, onChange}: {value: string; onChange: (c: string) => vo
 function Home() {
   const st = useSettings();
   const [city, setCity] = useState(st.weather.city);
-  const clocks: {label: string; value: ClockStyle}[] = [
-    {label: 'Big', value: 'big'},
-    {label: 'Stacked', value: 'stacked'},
-    {label: 'Analog', value: 'analog'},
-    {label: 'Small', value: 'minimal'},
-    {label: 'None', value: 'none'},
-  ];
   const findCity = async () => {
     if (!city.trim()) {
       return;
@@ -304,7 +297,7 @@ function Home() {
       <Section title="Clock">
         <View style={styles.pad}>
           <View style={styles.chips}>
-            {clocks.map(c => (
+            {CLOCK_STYLES.map(c => (
               <Chip key={c.value} label={c.label} active={st.clockStyle === c.value} onPress={() => updateSettings({clockStyle: c.value})} style={styles.chipGap} />
             ))}
           </View>

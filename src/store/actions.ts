@@ -3,6 +3,7 @@ import {native} from '../native';
 import type {
   AppInfo,
   Category,
+  ClockStyle,
   CustomIcon,
   Folder,
   GestureAction,
@@ -19,6 +20,7 @@ import {
   openOverlay,
   runtime,
   toast,
+  updateSettings,
 } from './store';
 
 // ------------------------------------------------------------------ drawer
@@ -622,6 +624,30 @@ export function chooseWallpaper() {
           }
         },
       });
+    },
+  });
+}
+
+export const CLOCK_STYLES: {label: string; value: ClockStyle}[] = [
+  {label: 'Big', value: 'big'},
+  {label: 'Stacked', value: 'stacked'},
+  {label: 'Analog', value: 'analog'},
+  {label: 'Small', value: 'minimal'},
+  {label: 'None', value: 'none'},
+];
+
+export function chooseClockStyle() {
+  const current = launcher.get().settings.clockStyle;
+  openOverlay({
+    type: 'choice',
+    title: 'Clock style',
+    options: CLOCK_STYLES.map(c => ({label: c.label, value: c.value, hint: c.value === current ? '✓' : undefined})),
+    onPick: value => {
+      updateSettings({clockStyle: value as ClockStyle});
+      if (value === 'none') {
+        // With no clock left to hold, say where it went.
+        toast('To bring it back: Settings › Home screen');
+      }
     },
   });
 }

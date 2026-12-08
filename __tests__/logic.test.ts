@@ -49,9 +49,9 @@ jest.mock('../specs/NativeLancher', () => {
 
 import {handleBridgeCommand} from '../src/bridge';
 import {reloadApps} from '../src/bootstrap';
-import {chooseWallpaper} from '../src/store/actions';
+import {chooseClockStyle, chooseWallpaper} from '../src/store/actions';
 import {createDefaultState} from '../src/store/defaults';
-import {launcher, runtime} from '../src/store/store';
+import {launcher, runtime, updateSettings} from '../src/store/store';
 import {autoCategories, buildCategoryMap} from '../src/utils/categorize';
 import {calculate} from '../src/utils/calc';
 import {searchApps, webActions} from '../src/utils/search';
@@ -227,6 +227,20 @@ describe('wallpaper', () => {
     expect(sheet().title).toBe('Set it on');
     await sheet().onPick('both');
     expect(set).toHaveBeenCalledWith('content://photo/1', 'both');
+    runtime.set({overlays: [], toast: null});
+  });
+});
+
+describe('clock style', () => {
+  it('offers every style and marks the current one', () => {
+    runtime.set({overlays: []});
+    updateSettings({clockStyle: 'analog'});
+    chooseClockStyle();
+    const sheet = runtime.get().overlays[0] as unknown as {options: {value: string; hint?: string}[]; onPick: (v: string) => void};
+    expect(sheet.options.map(o => o.value)).toEqual(['big', 'stacked', 'analog', 'minimal', 'none']);
+    expect(sheet.options.filter(o => o.hint).map(o => o.value)).toEqual(['analog']);
+    sheet.onPick('stacked');
+    expect(launcher.get().settings.clockStyle).toBe('stacked');
     runtime.set({overlays: [], toast: null});
   });
 });
