@@ -89,7 +89,9 @@ class WidgetContainer(private val reactContext: ThemedReactContext) : FrameLayou
     if (id < 0) return
     val mgr = AppWidgetManager.getInstance(context)
     val info = mgr.getAppWidgetInfo(id) ?: return
-    val ctx = reactContext.currentActivity ?: reactContext
+    // Not the Activity: its AppCompat inflater swaps a widget's ImageView for AppCompatImageView,
+    // which RemoteViews rejects ("Couldn't add widget").
+    val ctx = reactContext.applicationContext
     val view = WidgetHostHolder.get(ctx).createView(ctx, id, info)
     hostView = view
     addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
