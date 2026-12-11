@@ -5,6 +5,7 @@ import {openReminder} from '../calendar';
 import {native} from '../native';
 import {chooseClockStyle} from '../store/actions';
 import {launcher, openOverlay, runtime} from '../store/store';
+import {Icon, iconFor, IconName} from './Icon';
 import {Theme, useTheme} from '../theme';
 import {describeWeather} from '../utils/weather';
 
@@ -102,13 +103,14 @@ export function Header() {
   const shadow = {textShadowColor: t.homeShadow, textShadowOffset: {width: 0, height: 1}, textShadowRadius: 6};
   const date = `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()].slice(0, 3)} ${now.getDate()}`;
 
-  const info: {key: string; text: string; onPress?: () => void}[] = [];
+  const info: {key: string; icon?: IconName; text: string; onPress?: () => void}[] = [];
   info.push({key: 'date', text: date, onPress: () => native.openSystem('calendar')});
   if (st.weather.enabled && weather) {
     const w = describeWeather(weather.code, weather.isDay);
     info.push({
       key: 'weather',
-      text: `${w.icon} ${weather.temp}°`,
+      icon: iconFor(w.icon),
+      text: `${weather.temp}°`,
       onPress: () => {
         refreshWeather(true);
         openOverlay({type: 'weather'});
@@ -116,7 +118,7 @@ export function Header() {
     });
   }
   if (st.showBattery && system.battery !== undefined && system.battery >= 0) {
-    info.push({key: 'battery', text: `${system.charging ? '⚡' : '🔋'} ${system.battery}%`, onPress: () => native.openSystem('battery')});
+    info.push({key: 'battery', icon: system.charging ? 'battery-charging' : 'battery-medium', text: `${system.battery}%`, onPress: () => native.openSystem('battery')});
   }
   // Only what is due within a day.
   const due = (at?: number): at is number => at !== undefined && at > Date.now() && at - Date.now() < 24 * 3600 * 1000;
@@ -125,11 +127,11 @@ export function Header() {
     return `${a.main}${a.suffix}`;
   };
   if (st.showAlarm && due(system.nextAlarm)) {
-    info.push({key: 'alarm', text: `⏰ ${clockTime(system.nextAlarm)}`, onPress: () => native.openSystem('alarms')});
+    info.push({key: 'alarm', icon: 'alarm-clock', text: clockTime(system.nextAlarm), onPress: () => native.openSystem('alarms')});
   }
   const reminder = system.nextReminder?.at;
   if (st.showCalendar && due(reminder)) {
-    info.push({key: 'reminder', text: `📅 ${clockTime(reminder)}`, onPress: openReminder});
+    info.push({key: 'reminder', icon: 'calendar-days', text: clockTime(reminder), onPress: openReminder});
   }
 
   const openClock = () => native.openSystem('alarms');
@@ -171,6 +173,7 @@ export function Header() {
         {info.map((i, idx) => (
           <Pressable key={i.key} onPress={i.onPress} hitSlop={8} style={styles.infoItem}>
             {idx > 0 ? <Text style={[styles.dot, {color: t.homeTextDim}]}>·</Text> : null}
+            {i.icon ? <Icon name={i.icon} size={15} color={t.homeTextDim} style={[shadow, styles.infoIcon]} /> : null}
             <Text style={[styles.info, shadow, {color: t.homeTextDim, fontFamily: t.font}]}>{i.text}</Text>
           </Pressable>
         ))}
@@ -192,6 +195,7 @@ const styles = StyleSheet.create({
   analogDot: {position: 'absolute', width: 10, height: 10, borderRadius: 5},
   infoRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 4},
   infoItem: {flexDirection: 'row', alignItems: 'center'},
+  infoIcon: {marginRight: 5},
   info: {fontSize: 15.5, letterSpacing: 0.2},
   dot: {marginHorizontal: 8, fontSize: 15},
 });

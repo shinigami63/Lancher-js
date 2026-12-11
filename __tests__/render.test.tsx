@@ -303,12 +303,12 @@ it('shows alarms and calendar reminders apart, each with its own switch', () => 
       launcher.set(s => ({settings: {...s.settings, showAlarm, showCalendar}}));
     });
   set(true, true);
-  expect(text()).toContain('⏰');
-  expect(text()).toContain('📅');
+  expect(text()).toContain('icon-alarm-clock');
+  expect(text()).toContain('icon-calendar-days');
   set(true, false);
-  expect(text()).toContain('⏰');
-  expect(text()).not.toContain('📅');
+  expect(text()).toContain('icon-alarm-clock');
+  expect(text()).not.toContain('icon-calendar-days');
   set(false, true);
-  expect(text()).not.toContain('⏰');
-  expect(text()).toContain('📅');
+  expect(text()).not.toContain('icon-alarm-clock');
+  expect(text()).toContain('icon-calendar-days');
 });

@@ -20,20 +20,21 @@ import type {FontChoice, GestureAction, IconPackInfo, IconShape, Settings as S} 
 import {PALETTE} from '../utils/colors';
 import {SHORTCUT_HELP} from '../utils/search';
 import {geocode} from '../utils/weather';
+import {Icon, IconName} from './Icon';
 import {Button, Chip, Field, Row, Section, SegmentRow, Sheet, Stepper, ToggleRow, Txt} from './kit';
 import {UpdateBanner, UpdatesPage} from './Updates';
 
-const PAGES: {id: string; title: string; subtitle: string; glyph: string}[] = [
-  {id: 'appearance', title: 'Appearance', subtitle: 'Theme, colours, icons, fonts, wallpaper', glyph: '🎨'},
-  {id: 'home', title: 'Home screen', subtitle: 'Grid, dock, clock, weather, widgets', glyph: '⌂'},
-  {id: 'drawer', title: 'App drawer', subtitle: 'Columns, sorting, categories, hidden apps', glyph: '▦'},
-  {id: 'gestures', title: 'Gestures', subtitle: 'Double-tap, swipes', glyph: '👆'},
-  {id: 'search', title: 'Search', subtitle: 'Contacts, web engine, shortcuts', glyph: '⌕'},
-  {id: 'badges', title: 'Notifications', subtitle: 'Badges on icons, replies from the app menu', glyph: '●'},
-  {id: 'claude', title: 'Claude bridge', subtitle: 'Let Claude arrange your launcher', glyph: '✳'},
-  {id: 'backup', title: 'Backup & restore', subtitle: 'Save your layout to a file', glyph: '⇅'},
-  {id: 'updates', title: 'Updates', subtitle: 'Check for and install new builds', glyph: '⬆'},
-  {id: 'about', title: 'About', subtitle: 'Version, home app, setup', glyph: 'ⓘ'},
+const PAGES: {id: string; title: string; subtitle: string; icon: IconName}[] = [
+  {id: 'appearance', title: 'Appearance', subtitle: 'Theme, colours, icons, fonts, wallpaper', icon: 'palette'},
+  {id: 'home', title: 'Home screen', subtitle: 'Grid, dock, clock, weather, widgets', icon: 'house'},
+  {id: 'drawer', title: 'App drawer', subtitle: 'Columns, sorting, categories, hidden apps', icon: 'grid-3x3'},
+  {id: 'gestures', title: 'Gestures', subtitle: 'Double-tap, swipes', icon: 'pointer'},
+  {id: 'search', title: 'Search', subtitle: 'Contacts, web engine, shortcuts', icon: 'search'},
+  {id: 'badges', title: 'Notifications', subtitle: 'Badges on icons, replies from the app menu', icon: 'bell'},
+  {id: 'claude', title: 'Claude bridge', subtitle: 'Let Claude arrange your launcher', icon: 'sparkles'},
+  {id: 'backup', title: 'Backup & restore', subtitle: 'Save your layout to a file', icon: 'hard-drive-download'},
+  {id: 'updates', title: 'Updates', subtitle: 'Check for and install new builds', icon: 'circle-arrow-up'},
+  {id: 'about', title: 'About', subtitle: 'Version, home app, setup', icon: 'info'},
 ];
 
 const GRADIENTS: {name: string; colors: string[]; angle: number}[] = [
@@ -105,7 +106,7 @@ function Main({go}: {go: (p: string) => void}) {
             key={p.id}
             left={
               <View style={[styles.glyph, {backgroundColor: t.chipActive}]}>
-                <Txt size={17}>{p.glyph}</Txt>
+                <Icon name={p.icon} size={19} />
               </View>
             }
             title={p.title}

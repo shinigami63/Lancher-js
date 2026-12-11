@@ -16,6 +16,7 @@ import {closeOverlay, launcher, openOverlay, runtime, toast, updateSettings} fro
 import {useTheme} from '../theme';
 import {autoCategories} from '../utils/categorize';
 import {PALETTE} from '../utils/colors';
+import {Glyph} from './Icon';
 import {Button, Chip, Field, Row, Section, Sheet, Swatches, ToggleRow, Txt} from './kit';
 
 const EMOJIS = ['🛍️', '💬', '🍔', '💳', '🎮', '🎵', '🎬', '📷', '🗺️', '📋', '📰', '💪', '📚', '🧰', '⭐', '❤️', '🏠', '✈️', '🚗', '💼', '🎨', '🧠', '🕌', '👶', '🐾', '⚽', '🎓', '🛒', '☕', '📁'];
@@ -51,7 +52,7 @@ export function CategoriesManager() {
             key={c.id}
             left={
               <View style={[styles.emoji, {backgroundColor: c.color + '33', borderColor: c.color}]}>
-                <Txt size={18}>{c.emoji}</Txt>
+                <Glyph emoji={c.emoji} size={19} color={t.text} />
               </View>
             }
             title={c.name}
@@ -137,7 +138,7 @@ export function CategoryEditor({id}: {id: string | null}) {
       <Section title="Emoji">
         <View style={[styles.pad, styles.emojiGrid]}>
           {EMOJIS.map(e => (
-            <Chip key={e} label={e} active={emoji === e} onPress={() => setEmoji(e)} style={styles.emojiChip} />
+            <Chip key={e} label="" emoji={e} active={emoji === e} onPress={() => setEmoji(e)} style={styles.emojiChip} />
           ))}
           <Field value={emoji} onChangeText={v => setEmoji(v.slice(0, 4))} style={styles.emojiField} />
         </View>
@@ -244,7 +245,8 @@ export function AppCategories({appKey}: {appKey: string}) {
         {categories.map(c => (
           <Chip
             key={c.id}
-            label={`${c.emoji} ${c.name}`}
+            emoji={c.emoji}
+            label={c.name}
             active={current.includes(c.id)}
             color={c.color}
             onPress={() => toggle(c.id)}

@@ -5,6 +5,7 @@ import {closeOverlay, launcher, toast} from '../store/store';
 import {useTheme} from '../theme';
 import type {AppInfo, AppNotification, AppNotifications} from '../types';
 import {cardMessages, initials, otherActions, replyAction, showSenders, timeAgo, withSent} from '../utils/notifications';
+import {Icon} from './Icon';
 import {Field, Txt} from './kit';
 
 const SHOW = 3;
@@ -249,7 +250,7 @@ export function AppNotificationsView({app, onReplying}: {app: AppInfo; onReplyin
   if (!data.access) {
     return (
       <Pressable onPress={() => native.openSystem('notificationAccess')} style={[styles.access, {backgroundColor: t.chip}]}>
-        <Txt size={20}>🔔</Txt>
+        <Icon name="bell" size={20} />
         <View style={styles.headText}>
           <Txt weight="strong">See notifications and reply here</Txt>
           <Txt size={12.5} dim>

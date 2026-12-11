@@ -8,6 +8,7 @@ import {useTheme} from '../theme';
 import {PALETTE, readableOn} from '../utils/colors';
 import {searchApps} from '../utils/search';
 import {IconImage} from './AppIcon';
+import {Icon, IconName} from './Icon';
 import {Button, Field, Row, Section, Sheet, Swatches, Txt} from './kit';
 
 export function Prompt({o}: {o: Extract<Overlay, {type: 'prompt'}>}) {
@@ -208,21 +209,21 @@ export function IconEditor({appKey}: {appKey: string}) {
 
 export function HomeMenu() {
   const t = useTheme();
-  const items: {glyph: string; label: string; onPress: () => void}[] = [
-    {glyph: '🖼️', label: 'Wallpaper', onPress: () => {
+  const items: {icon: IconName; label: string; onPress: () => void}[] = [
+    {icon: 'image' as const, label: 'Wallpaper', onPress: () => {
       closeOverlay();
       chooseWallpaper();
     }},
-    {glyph: '🧩', label: 'Widgets', onPress: () => replaceOverlay({type: 'widgets'})},
-    {glyph: '🪟', label: 'Widget panel', onPress: () => {
+    {icon: 'blocks' as const, label: 'Widgets', onPress: () => replaceOverlay({type: 'widgets'})},
+    {icon: 'panel-right-open' as const, label: 'Widget panel', onPress: () => {
       closeOverlay();
       openPanel();
     }},
-    {glyph: '🎨', label: 'Look', onPress: () => replaceOverlay({type: 'settings', page: 'appearance'})},
-    {glyph: '🏠', label: 'Home layout', onPress: () => replaceOverlay({type: 'settings', page: 'home'})},
-    {glyph: '🏷️', label: 'Categories', onPress: () => replaceOverlay({type: 'categories'})},
-    {glyph: '👆', label: 'Gestures', onPress: () => replaceOverlay({type: 'settings', page: 'gestures'})},
-    {glyph: '⚙️', label: 'Settings', onPress: () => replaceOverlay({type: 'settings'})},
+    {icon: 'palette' as const, label: 'Look', onPress: () => replaceOverlay({type: 'settings', page: 'appearance'})},
+    {icon: 'layout-grid' as const, label: 'Home layout', onPress: () => replaceOverlay({type: 'settings', page: 'home'})},
+    {icon: 'tags' as const, label: 'Categories', onPress: () => replaceOverlay({type: 'categories'})},
+    {icon: 'pointer' as const, label: 'Gestures', onPress: () => replaceOverlay({type: 'settings', page: 'gestures'})},
+    {icon: 'settings' as const, label: 'Settings', onPress: () => replaceOverlay({type: 'settings'})},
   ];
   return (
     <Sheet title="Home screen">
@@ -230,7 +231,7 @@ export function HomeMenu() {
         {items.map(i => (
           <Pressable key={i.label} onPress={i.onPress} style={({pressed}) => [styles.menuItem, {backgroundColor: pressed ? t.chipActive : t.chip}]}>
             <View style={styles.menuGlyph}>
-              <Txt size={24}>{i.glyph}</Txt>
+              <Icon name={i.icon} size={24} color={t.accent} />
             </View>
             <Txt size={12} dim numberOfLines={2} style={styles.menuLabel}>
               {i.label}
@@ -253,7 +254,7 @@ export function Welcome() {
     closeOverlay();
   };
   return (
-    <Sheet title="Welcome to Lancher 👋" onClose={finish}>
+    <Sheet title="Welcome to Lancher" onClose={finish}>
       <Txt dim style={styles.welcomeText}>
         Your own home screen. A few quick things to get started:
       </Txt>
@@ -268,12 +269,12 @@ export function Welcome() {
       </Section>
       <Section title="How it works">
         <View style={styles.pad}>
-          <Txt dim size={14} style={styles.tipLine}>↑  Swipe up for all apps, search and maths</Txt>
-          <Txt dim size={14} style={styles.tipLine}>←  Swipe sideways for your widget screen</Txt>
-          <Txt dim size={14} style={styles.tipLine}>🎨  Find apps by icon colour or category</Txt>
-          <Txt dim size={14} style={styles.tipLine}>✋  Long-press an app for options; drag it to move</Txt>
-          <Txt dim size={14} style={styles.tipLine}>▦  Drop an app on another to make a folder</Txt>
-          <Txt dim size={14} style={styles.tipLine}>⌂  Long-press empty space for wallpaper and widgets</Txt>
+          <Txt dim size={14} style={styles.tipLine}>•  Swipe up for all apps, search and maths</Txt>
+          <Txt dim size={14} style={styles.tipLine}>•  Swipe sideways for your widget screen</Txt>
+          <Txt dim size={14} style={styles.tipLine}>•  Find apps by icon colour or category</Txt>
+          <Txt dim size={14} style={styles.tipLine}>•  Long-press an app for options; drag it to move</Txt>
+          <Txt dim size={14} style={styles.tipLine}>•  Drop an app on another to make a folder</Txt>
+          <Txt dim size={14} style={styles.tipLine}>•  Long-press empty space for wallpaper and widgets</Txt>
         </View>
       </Section>
       <Button title="Start" onPress={finish} style={[styles.mt, {backgroundColor: t.accent}]} />

@@ -19,6 +19,7 @@ import {closeOverlay, launcher, openOverlay, Overlay, replaceOverlay, runtime, t
 import {useTheme} from '../theme';
 import type {Shortcut} from '../types';
 import {IconImage} from './AppIcon';
+import {Icon, IconName} from './Icon';
 import {Leaving, Sheet, Txt} from './kit';
 import {AppNotificationsView} from './Notifications';
 
@@ -60,24 +61,24 @@ export function AppMenu({o}: {o: MenuOverlay}) {
     fn();
   };
 
-  const actions: {label: string; glyph: string; onPress: () => void; danger?: boolean}[] = [];
+  const actions: {label: string; icon: IconName; onPress: () => void; danger?: boolean}[] = [];
   if (o.area === 'folder' && o.folderId) {
-    actions.push({label: 'Out of folder', glyph: '⇱', onPress: act(() => removeFromFolder(o.folderId!, app.key))});
+    actions.push({label: 'Out of folder', icon: 'folder-output', onPress: act(() => removeFromFolder(o.folderId!, app.key))});
   }
   if (!hidden) {
     actions.push(
       onHome
-        ? {label: 'Off home', glyph: '⌂', onPress: act(() => removeFromHome(app.key))}
-        : {label: 'Add to home', glyph: '⌂', onPress: act(() => addToHome(app.key) && toast(`${name} added to home`))},
+        ? {label: 'Off home', icon: 'square-minus', onPress: act(() => removeFromHome(app.key))}
+        : {label: 'Add to home', icon: 'house-plus', onPress: act(() => addToHome(app.key) && toast(`${name} added to home`))},
     );
     actions.push(
       onDock
-        ? {label: 'Off dock', glyph: '▭', onPress: act(() => removeFromDock(app.key))}
-        : {label: 'Add to dock', glyph: '▭', onPress: act(() => addToDock(app.key))},
+        ? {label: 'Off dock', icon: 'panel-bottom', onPress: act(() => removeFromDock(app.key))}
+        : {label: 'Add to dock', icon: 'panel-bottom', onPress: act(() => addToDock(app.key))},
     );
     actions.push({
       label: 'To folder',
-      glyph: '▦',
+      icon: 'folder-plus',
       onPress: () =>
         replaceOverlay({
           type: 'choice',
@@ -116,10 +117,10 @@ export function AppMenu({o}: {o: MenuOverlay}) {
         }),
     });
   }
-  actions.push({label: 'Categories', glyph: '◈', onPress: () => replaceOverlay({type: 'appCategories', key: app.key})});
+  actions.push({label: 'Categories', icon: 'tag', onPress: () => replaceOverlay({type: 'appCategories', key: app.key})});
   actions.push({
     label: 'Rename',
-    glyph: '✎',
+    icon: 'pencil',
     onPress: () =>
       replaceOverlay({
         type: 'prompt',
@@ -129,11 +130,11 @@ export function AppMenu({o}: {o: MenuOverlay}) {
         onSubmit: text => renameApp(app.key, text || null),
       }),
   });
-  actions.push({label: 'Icon', glyph: '◐', onPress: () => replaceOverlay({type: 'iconEditor', key: app.key})});
-  actions.push({label: hidden ? 'Unhide' : 'Hide', glyph: hidden ? '◉' : '◌', onPress: act(() => setHidden(app.key, !hidden))});
-  actions.push({label: 'App info', glyph: 'ⓘ', onPress: act(() => native.openAppInfo(app.key))});
+  actions.push({label: 'Icon', icon: 'shapes', onPress: () => replaceOverlay({type: 'iconEditor', key: app.key})});
+  actions.push({label: hidden ? 'Unhide' : 'Hide', icon: hidden ? 'eye' : 'eye-off', onPress: act(() => setHidden(app.key, !hidden))});
+  actions.push({label: 'App info', icon: 'info', onPress: act(() => native.openAppInfo(app.key))});
   if (!app.system) {
-    actions.push({label: 'Uninstall', glyph: '✕', danger: true, onPress: act(() => native.uninstallApp(app.pkg))});
+    actions.push({label: 'Uninstall', icon: 'trash-2', danger: true, onPress: act(() => native.uninstallApp(app.pkg))});
   }
 
   return (
@@ -146,7 +147,7 @@ export function AppMenu({o}: {o: MenuOverlay}) {
           </Txt>
           <Pressable onPress={() => replaceOverlay({type: 'appCategories', key: app.key})}>
             <Txt size={13} dim numberOfLines={1}>
-              {cats.length ? cats.map(c => `${c!.emoji} ${c!.name}`).join('   ') : 'No category · tap to add'}
+              {cats.length ? cats.map(c => c!.name).join('   ') : 'No category · tap to add'}
             </Txt>
           </Pressable>
         </View>
@@ -172,9 +173,7 @@ export function AppMenu({o}: {o: MenuOverlay}) {
         <ScrollView horizontal={false} contentContainerStyle={styles.grid}>
           {actions.map(a => (
             <Pressable key={a.label} onPress={a.onPress} style={({pressed}) => [styles.action, {backgroundColor: pressed ? t.chipActive : t.chip}]}>
-              <Txt size={20} color={a.danger ? '#ff6b6b' : t.accent}>
-                {a.glyph}
-              </Txt>
+              <Icon name={a.icon} size={21} color={a.danger ? '#ff6b6b' : t.accent} />
               <Txt size={12.5} dim={!a.danger} color={a.danger ? '#ff6b6b' : undefined} numberOfLines={1} style={styles.actionLabel}>
                 {a.label}
               </Txt>

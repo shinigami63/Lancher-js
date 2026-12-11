@@ -25,6 +25,7 @@ import {lettersOf} from '../utils/letters';
 import {searchApps, searchSettings, suggestApps, webActions} from '../utils/search';
 import {AppGrid, AzStrip} from './AppGrid';
 import {AppIcon} from './AppIcon';
+import {Icon} from './Icon';
 import {Chip, Txt} from './kit';
 
 /** Rounded top of the drawer: seen while it moves, tucked above the screen once it is open. */
@@ -305,9 +306,7 @@ export function Drawer() {
         {/* Search bar */}
         <View style={styles.searchRow}>
           <View style={[styles.search, {backgroundColor: t.field, borderColor: t.panelBorder}]}>
-            <Txt size={17} faint style={styles.searchIcon}>
-              ⌕
-            </Txt>
+            <Icon name="search" size={18} color={t.textFaint} style={styles.searchIcon} />
             <TextInput
               ref={inputRef}
               value={query}
@@ -324,9 +323,7 @@ export function Drawer() {
             />
             {query ? (
               <Pressable hitSlop={10} onPress={() => setQuery('')}>
-                <Txt dim size={16}>
-                  ✕
-                </Txt>
+                <Icon name="x" size={17} color={t.textDim} />
               </Pressable>
             ) : null}
           </View>
@@ -346,7 +343,7 @@ export function Drawer() {
             </View>
           </Pressable>
           <Pressable onPress={openMenu} style={[styles.roundBtn, {backgroundColor: t.field}]}>
-            <Txt size={20}>⋮</Txt>
+            <Icon name="ellipsis-vertical" size={20} />
           </Pressable>
         </View>
 
@@ -377,7 +374,8 @@ export function Drawer() {
             {visibleCats.map(c => (
               <Chip
                 key={c.id}
-                label={`${c.emoji} ${c.name}  ${counts[c.id] ?? 0}`}
+                emoji={c.emoji}
+                label={`${c.name}  ${counts[c.id] ?? 0}`}
                 active={category === c.id}
                 color={c.color}
                 onPress={() => {
@@ -440,16 +438,16 @@ export function Drawer() {
                       </Txt>
                     </View>
                     <Pressable hitSlop={6} onPress={() => native.openUrl(`tel:${c.number}`)} style={[styles.contactBtn, {backgroundColor: t.field}]}>
-                      <Txt>📞</Txt>
+                      <Icon name="phone" />
                     </Pressable>
                     <Pressable hitSlop={6} onPress={() => native.openUrl(`smsto:${c.number}`)} style={[styles.contactBtn, {backgroundColor: t.field}]}>
-                      <Txt>💬</Txt>
+                      <Icon name="message-square" />
                     </Pressable>
                     <Pressable
                       hitSlop={6}
                       onPress={() => native.openUrl(`https://wa.me/${c.number.replace(/[^0-9]/g, '')}`)}
                       style={[styles.contactBtn, {backgroundColor: t.field}]}>
-                      <Txt>🟢</Txt>
+                      <Icon name="message-circle" color="#25d366" />
                     </Pressable>
                   </View>
                 ))}
@@ -462,7 +460,7 @@ export function Drawer() {
                 </Txt>
                 {settingHits.map(s => (
                   <Pressable key={s.kind} onPress={() => native.openSystem(s.kind)} style={[styles.webRow, {backgroundColor: t.chip}]}>
-                    <Txt>⚙  {s.label}</Txt>
+                    <Txt>{s.label}</Txt>
                   </Pressable>
                 ))}
               </View>
@@ -470,7 +468,7 @@ export function Drawer() {
             <View style={styles.block}>
               {web.map(w => (
                 <Pressable key={w.url} onPress={() => native.openUrl(w.url)} style={[styles.webRow, {backgroundColor: t.chip}]}>
-                  <Txt numberOfLines={1}>🌐  {w.label}</Txt>
+                  <Txt numberOfLines={1}>{w.label}</Txt>
                 </Pressable>
               ))}
             </View>

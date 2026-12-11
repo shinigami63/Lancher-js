@@ -19,6 +19,7 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {native} from '../native';
 import {withAlpha} from '../utils/colors';
+import {Glyph} from './Icon';
 import {closeOverlay, runtime} from '../store/store';
 import {useTheme} from '../theme';
 
@@ -418,6 +419,7 @@ export function Button({
 
 export function Chip({
   label,
+  emoji,
   active,
   onPress,
   onLongPress,
@@ -425,6 +427,8 @@ export function Chip({
   style,
 }: {
   label: string;
+  /** A category's sign, drawn before the label. */
+  emoji?: string;
   active?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
@@ -441,6 +445,7 @@ export function Chip({
         {backgroundColor: active ? (color ? color + '44' : t.chipActive) : t.chip, borderColor: active ? color ?? t.accent : 'transparent'},
         style,
       ]}>
+      {emoji ? <Glyph emoji={emoji} size={14} color={active ? t.text : t.textDim} style={label ? styles.chipIcon : undefined} /> : null}
       <Txt size={13.5} color={active ? t.text : t.textDim} numberOfLines={1}>
         {label}
       </Txt>
@@ -531,7 +536,8 @@ export const styles = StyleSheet.create({
   stepBtn: {width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center'},
   stepValue: {minWidth: 44, textAlign: 'center'},
   button: {borderRadius: 16, paddingVertical: 13, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center'},
-  chip: {paddingHorizontal: 13, paddingVertical: 7, borderRadius: 18, marginRight: 8, borderWidth: 1.2},
+  chipIcon: {marginRight: 6},
+  chip: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13, paddingVertical: 7, borderRadius: 18, marginRight: 8, borderWidth: 1.2},
   field: {borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, fontSize: 16},
   swatches: {flexDirection: 'row', flexWrap: 'wrap', gap: 10},
   swatch: {},

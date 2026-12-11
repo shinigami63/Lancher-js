@@ -5,6 +5,7 @@ import {native} from '../native';
 import {launcher, runtime} from '../store/store';
 import {useTheme} from '../theme';
 import {amount, describeWeather, hourLabel, hoursFor, outlook, rainSummary} from '../utils/weather';
+import {Glyph, Icon} from './Icon';
 import {Sheet, Txt} from './kit';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -35,9 +36,7 @@ export function WeatherPanel() {
         native.haptic('tick');
         refreshWeather(true);
       }}>
-      <Txt size={20} dim>
-        ↻
-      </Txt>
+      <Icon name="refresh-cw" size={19} color={t.textDim} />
     </Pressable>
   );
 
@@ -75,9 +74,12 @@ export function WeatherPanel() {
           {today ? w.temp : info.max}°
         </Txt>
         <View style={styles.nowText}>
-          <Txt size={17} weight="strong">
-            {look.icon} {look.text}
-          </Txt>
+          <View style={styles.look}>
+            <Glyph emoji={look.icon} size={18} color={t.text} />
+            <Txt size={17} weight="strong">
+              {look.text}
+            </Txt>
+          </View>
           <Txt size={13.5} dim>
             {today ? `Feels like ${w.feels}° · Humidity ${w.humidity}%` : dayName(info.date, day)}
           </Txt>
@@ -88,7 +90,7 @@ export function WeatherPanel() {
       </View>
 
       <View style={[styles.card, styles.rain, {backgroundColor: t.chip}]}>
-        <Txt size={14.5}>💧 {rainSummary(hours, w.unit, st.clock24h)}</Txt>
+        <Txt size={14.5}>{rainSummary(hours, w.unit, st.clock24h)}</Txt>
       </View>
 
       <View style={[styles.card, {backgroundColor: t.chip}]}>
@@ -98,9 +100,7 @@ export function WeatherPanel() {
               <Txt size={12.5} dim>
                 {today && i === 0 ? 'Now' : hourLabel(h.time, st.clock24h)}
               </Txt>
-              <Txt size={19} style={styles.hourIcon}>
-                {describeWeather(h.code, h.isDay).icon}
-              </Txt>
+              <Glyph emoji={describeWeather(h.code, h.isDay).icon} size={20} color={t.text} style={styles.hourIcon} />
               <Txt size={15} weight="strong">
                 {h.temp}°
               </Txt>
@@ -147,9 +147,7 @@ export function WeatherPanel() {
               <Txt size={14.5} style={styles.dayName}>
                 {dayName(d.date, i)}
               </Txt>
-              <Txt size={17} style={styles.dayIcon}>
-                {describeWeather(ahead.code, true).icon}
-              </Txt>
+              <Glyph emoji={describeWeather(ahead.code, true).icon} color={t.text} />
               <Txt size={13} dim style={styles.dayChance}>
                 {ahead.chance >= 20 ? `${ahead.chance}%` : ''}
               </Txt>
@@ -174,6 +172,7 @@ function clock(time: string, clock24h: boolean): string {
 }
 
 const styles = StyleSheet.create({
+  look: {flexDirection: 'row', alignItems: 'center', gap: 7},
   empty: {textAlign: 'center', paddingVertical: 24},
   now: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6},
   bigTemp: {minWidth: 108, includeFontPadding: false},
