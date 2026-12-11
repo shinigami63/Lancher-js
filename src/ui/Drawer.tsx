@@ -233,6 +233,25 @@ export function Drawer() {
     }
   };
 
+  // ----------------------------------------------- swipe between categories
+  const slide = useRef(new Animated.Value(0)).current;
+  const chips = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const chipX = useRef<Record<string, number>>({});
+  const onSwipe = (dx: number) => {
+    const ids = [null, ...categories.filter(c => (counts[c.id] ?? 0) > 0).map(c => c.id)];
+    const step = dx < 0 ? 1 : -1;
+    const next = Math.max(0, ids.indexOf(category)) + step;
+    if (next < 0 || next >= ids.length) {
+      return;
+    }
+    native.haptic('tick');
+    setCategory(ids[next]);
+    chips.current?.scrollTo({x: Math.max(0, (chipX.current[ids[next] ?? ''] ?? 0) - width / 3), animated: true});
+    // The next list glides in from the side it was pulled from, and finishes on its own.
+    slide.setValue(step);
+    Animated.timing(slide, {toValue: 0, duration: 200, useNativeDriver: true}).start();
+  };
+
   const submit = () => {
     if (results[0]) {
       launch(results[0].key);
@@ -301,6 +320,8 @@ export function Drawer() {
       <PullView
         style={styles.pull}
         pullEnabled={open}
+        swipeEnabled={open && !searching && !showHidden}
+        onSwipe={e => onSwipe(e.nativeEvent.dy)}
         onPull={e => onPull(e.nativeEvent.dy)}
         onPullEnd={e => onPullEnd(e.nativeEvent.dy, e.nativeEvent.vy)}>
         {/* Search bar */}
@@ -369,11 +390,11 @@ export function Drawer() {
 
         {/* Categories */}
         {!searching && !showHidden ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow} contentContainerStyle={styles.filterContent} keyboardShouldPersistTaps="handled">
+          <ScrollView ref={chips} horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow} contentContainerStyle={styles.filterContent} keyboardShouldPersistTaps="handled">
             <Chip label="All" active={!category} onPress={() => setCategory(null)} />
             {visibleCats.map(c => (
+              <View key={c.id} onLayout={e => (chipX.current[c.id] = e.nativeEvent.layout.x)}>
               <Chip
-                key={c.id}
                 emoji={c.emoji}
                 label={`${c.name}  ${counts[c.id] ?? 0}`}
                 active={category === c.id}
@@ -384,6 +405,7 @@ export function Drawer() {
                 }}
                 onLongPress={() => openOverlay({type: 'categoryEdit', id: c.id})}
               />
+              </View>
             ))}
             <Chip label="＋ Edit" onPress={() => openOverlay({type: 'categories'})} />
           </ScrollView>
@@ -487,7 +509,14 @@ export function Drawer() {
             ) : null}
           </ScrollView>
         ) : (
-          <View style={styles.flex}>
+          <Animated.View
+            style={[
+              styles.flex,
+              {
+                opacity: slide.interpolate({inputRange: [-1, 0, 1], outputRange: [0, 1, 0]}),
+                transform: [{translateX: slide.interpolate({inputRange: [-1, 1], outputRange: [-48, 48]})}],
+              },
+            ]}>
             {suggestions.length && !category && !color ? (
               // Fades back with the other apps while the slider is in use; hiding it would jolt the list.
               <DimWhileScrubbing>
@@ -517,7 +546,7 @@ export function Drawer() {
               middle={middle}
               resetToken={resetToken}
             />
-          </View>
+          </Animated.View>
         )}
       </PullView>
       <AzStrip letters={letters} middle={middle + LID} visible={!searching && !showHidden} onStart={startScrub} />

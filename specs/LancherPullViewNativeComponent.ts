@@ -12,6 +12,9 @@ export interface NativeProps extends ViewProps {
   pullEnabled?: CodegenTypes.WithDefault<boolean, true>;
   /** Swipes that start this close to the right edge (dp) are left alone (the letter bar). */
   ignoreRight?: CodegenTypes.WithDefault<CodegenTypes.Float, 0>;
+  /** Also notice a sideways swipe. In its event dy holds the distance across (right is positive). */
+  swipeEnabled?: CodegenTypes.WithDefault<boolean, false>;
+  onSwipe?: CodegenTypes.DirectEventHandler<PullEvent>;
   onPull?: CodegenTypes.DirectEventHandler<PullEvent>;
   onPullEnd?: CodegenTypes.DirectEventHandler<PullEvent>;
 }

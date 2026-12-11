@@ -312,3 +312,22 @@ it('shows alarms and calendar reminders apart, each with its own switch', () => 
   expect(text()).not.toContain('icon-alarm-clock');
   expect(text()).toContain('icon-calendar-days');
 });
+
+it('moves one category per sideways swipe and stops at the first', async () => {
+  await ReactTestRenderer.act(async () => {
+    closeAllOverlays();
+    runtime.set(r => ({homeEpoch: r.homeEpoch + 1, showHidden: false}));
+    openDrawer();
+    await flush();
+  });
+  const view = () => root.root.find(n => typeof n.props.onSwipe === 'function');
+  const shown = () => JSON.parse(hosts('LancherAppGrid')[0].props.order).length;
+  const swipe = (dy: number) =>
+    ReactTestRenderer.act(() => view().props.onSwipe({nativeEvent: {dy, vy: 0}}));
+  swipe(120);
+  expect(shown()).toBe(mockApps.length);
+  swipe(-120);
+  expect(shown()).toBeLessThan(mockApps.length);
+  swipe(120);
+  expect(shown()).toBe(mockApps.length);
+});
