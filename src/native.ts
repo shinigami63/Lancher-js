@@ -50,6 +50,7 @@ export const native = {
   setWallpaperGradient: (colors: string[], angle = 135, target = 'home') =>
     Native.setWallpaperGradient(JSON.stringify(colors), angle, target),
   openSystem: (kind: string) => Native.openSystem(kind),
+  openCalendarEvent: (eventId: number, begin: number, end: number) => Native.openCalendarEvent(eventId, begin, end),
   isDefaultLauncher: () => Native.isDefaultLauncher(),
   haptic: (kind: 'tap' | 'long' | 'tick' | 'confirm' = 'tap') => Native.haptic(kind),
   openUrl: (url: string) => Native.openUrl(url),

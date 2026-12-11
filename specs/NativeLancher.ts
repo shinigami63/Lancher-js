@@ -28,6 +28,7 @@ export interface Spec extends TurboModule {
   setWallpaperFromSource(source: string, target: string): Promise<boolean>;
   setWallpaperGradient(colorsJson: string, angle: number, target: string): Promise<boolean>;
   openSystem(kind: string): void;
+  openCalendarEvent(eventId: number, begin: number, end: number): void;
   isDefaultLauncher(): boolean;
   haptic(kind: string): void;
   openUrl(url: string): Promise<boolean>;

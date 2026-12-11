@@ -14,6 +14,10 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- The next calendar reminder on the home screen, opened at its event -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Clock apps (Samsung's among them) only open their alarm list for apps that hold this -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Lets the Claude bridge set wallpapers / icons from images on the phone -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"

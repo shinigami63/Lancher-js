@@ -294,3 +294,21 @@ it('opens the forecast panel, with and without a forecast', () => {
     runtime.set({weather: null});
   });
 });
+
+it('shows alarms and calendar reminders apart, each with its own switch', () => {
+  const at = Date.now() + 3600 * 1000;
+  const set = (showAlarm: boolean, showCalendar: boolean) =>
+    ReactTestRenderer.act(() => {
+      runtime.set({system: {nextAlarm: at, nextReminder: {at, eventId: 7, begin: at, end: at}, calendar: true}});
+      launcher.set(s => ({settings: {...s.settings, showAlarm, showCalendar}}));
+    });
+  set(true, true);
+  expect(text()).toContain('⏰');
+  expect(text()).toContain('📅');
+  set(true, false);
+  expect(text()).toContain('⏰');
+  expect(text()).not.toContain('📅');
+  set(false, true);
+  expect(text()).not.toContain('⏰');
+  expect(text()).toContain('📅');
+});

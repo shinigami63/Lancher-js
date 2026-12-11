@@ -23,6 +23,7 @@ export const defaultSettings: Settings = {
   showGreeting: true,
   showBattery: true,
   showAlarm: true,
+  showCalendar: true,
   weather: {enabled: false, city: '', lat: null, lon: null, unit: 'c'},
   drawerSort: 'az',
   showSuggestions: true,

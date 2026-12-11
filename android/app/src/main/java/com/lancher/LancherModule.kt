@@ -1,13 +1,13 @@
 package com.lancher
 
 import android.app.Activity
-import android.app.AlarmManager
 import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.app.role.RoleManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.ContentValues
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -22,6 +22,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
@@ -249,8 +250,7 @@ class LancherModule(private val ctx: ReactApplicationContext) :
         o.put("charging",
             status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
       }
-      val alarm = ctx.getSystemService(AlarmManager::class.java).nextAlarmClock
-      if (alarm != null) o.put("nextAlarm", alarm.triggerTime)
+      Upcoming.addTo(ctx, o)
       o.put("defaultLauncher", isDefaultLauncher())
       o.put("sdk", Build.VERSION.SDK_INT)
       o.put("accessibility", isAccessibilityEnabled())
@@ -353,6 +353,18 @@ class LancherModule(private val ctx: ReactApplicationContext) :
       else -> return
     }
     if (!startActivitySafe(intent)) startActivitySafe(Intent(Settings.ACTION_SETTINGS))
+  }
+
+  /** One event in the calendar app; without its id (no permission), the day of `begin`. */
+  override fun openCalendarEvent(eventId: Double, begin: Double, end: Double) {
+    val id = eventId.toLong()
+    val uri =
+        if (id > 0) ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
+        else ContentUris.appendId(CalendarContract.CONTENT_URI.buildUpon().appendPath("time"), begin.toLong()).build()
+    val intent = Intent(Intent.ACTION_VIEW, uri)
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin.toLong())
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end.toLong())
+    if (!startActivitySafe(intent)) openSystem("calendar")
   }
 
   /** The system page where the home app is picked; its name and place differ between phones. */

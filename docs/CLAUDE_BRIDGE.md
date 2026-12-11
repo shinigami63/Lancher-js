@@ -152,7 +152,7 @@ Settings keys:
 | `showLabels` | `true` / `false` |
 | `homeColumns`, `homeRows`, `dockCount`, `drawerColumns` | numbers |
 | `clockStyle` | `big stacked minimal analog none` |
-| `clock24h`, `showSeconds`, `showGreeting`, `showBattery`, `showAlarm` | `true` / `false` |
+| `clock24h`, `showSeconds`, `showGreeting`, `showBattery`, `showAlarm`, `showCalendar` | `true` / `false` |
 | `weather` | `{enabled, city, lat, lon, unit: "c" \| "f"}` |
 | `drawerSort` | `az usage recent` |
 | `showSuggestions`, `smartCategories`, `hiddenLock`, `searchContacts` | `true` / `false` |

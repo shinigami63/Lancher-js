@@ -97,6 +97,7 @@ export interface Settings {
   showGreeting: boolean;
   showBattery: boolean;
   showAlarm: boolean;
+  showCalendar: boolean;
   weather: {
     enabled: boolean;
     city: string;
@@ -276,7 +277,11 @@ export interface MaterialColors {
 export interface SystemInfo {
   battery?: number;
   charging?: boolean;
+  /** The next alarm set by a clock app. */
   nextAlarm?: number;
+  /** The next calendar reminder; the event itself is only known with calendar access. */
+  nextReminder?: {at: number; eventId?: number; begin?: number; end?: number};
+  calendar?: boolean;
   defaultLauncher?: boolean;
   sdk?: number;
   accessibility?: boolean;

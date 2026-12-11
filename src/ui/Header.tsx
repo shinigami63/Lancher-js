@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {refreshWeather} from '../bootstrap';
+import {openReminder} from '../calendar';
 import {native} from '../native';
 import {chooseClockStyle} from '../store/actions';
 import {launcher, openOverlay, runtime} from '../store/store';
@@ -117,9 +118,18 @@ export function Header() {
   if (st.showBattery && system.battery !== undefined && system.battery >= 0) {
     info.push({key: 'battery', text: `${system.charging ? '⚡' : '🔋'} ${system.battery}%`, onPress: () => native.openSystem('battery')});
   }
-  if (st.showAlarm && system.nextAlarm && system.nextAlarm - Date.now() < 24 * 3600 * 1000) {
-    const a = formatTime(new Date(system.nextAlarm), st.clock24h);
-    info.push({key: 'alarm', text: `⏰ ${a.main}${a.suffix}`, onPress: () => native.openSystem('alarms')});
+  // Only what is due within a day.
+  const due = (at?: number): at is number => at !== undefined && at > Date.now() && at - Date.now() < 24 * 3600 * 1000;
+  const clockTime = (at: number) => {
+    const a = formatTime(new Date(at), st.clock24h);
+    return `${a.main}${a.suffix}`;
+  };
+  if (st.showAlarm && due(system.nextAlarm)) {
+    info.push({key: 'alarm', text: `⏰ ${clockTime(system.nextAlarm)}`, onPress: () => native.openSystem('alarms')});
+  }
+  const reminder = system.nextReminder?.at;
+  if (st.showCalendar && due(reminder)) {
+    info.push({key: 'reminder', text: `📅 ${clockTime(reminder)}`, onPress: openReminder});
   }
 
   const openClock = () => native.openSystem('alarms');

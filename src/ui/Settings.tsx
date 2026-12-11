@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {PermissionsAndroid, Platform, Share, StyleSheet, View} from 'react-native';
 import {refreshSystem, refreshWeather} from '../bootstrap';
+import {allowCalendar} from '../calendar';
 import {native} from '../native';
 import {chooseWallpaper, CLOCK_STYLES, GESTURE_LABELS, openDrawer} from '../store/actions';
 import {createDefaultState} from '../store/defaults';
@@ -261,6 +262,7 @@ function ColorRow({value, onChange}: {value: string; onChange: (c: string) => vo
 
 function Home() {
   const st = useSettings();
+  const calendarAllowed = runtime.use(x => x.system.calendar);
   const [city, setCity] = useState(st.weather.city);
   const findCity = async () => {
     if (!city.trim()) {
@@ -306,7 +308,21 @@ function Home() {
         <ToggleRow title="Show seconds" value={st.showSeconds} onChange={v => updateSettings({showSeconds: v})} />
         <ToggleRow title="Greeting" subtitle="Good morning, good evening…" value={st.showGreeting} onChange={v => updateSettings({showGreeting: v})} />
         <ToggleRow title="Battery" value={st.showBattery} onChange={v => updateSettings({showBattery: v})} />
-        <ToggleRow title="Next alarm" value={st.showAlarm} onChange={v => updateSettings({showAlarm: v})} />
+        <ToggleRow title="Alarms" subtitle="Your next alarm. Tap it to open your alarms." value={st.showAlarm} onChange={v => updateSettings({showAlarm: v})} />
+        <ToggleRow
+          title="Calendar reminders"
+          subtitle="Your next reminder. Tap it to open the event."
+          value={st.showCalendar}
+          onChange={v => {
+            updateSettings({showCalendar: v});
+            if (v && !calendarAllowed) {
+              allowCalendar();
+            }
+          }}
+        />
+        {st.showCalendar && !calendarAllowed ? (
+          <Row title="Allow calendar access" subtitle="Needed to open the exact event" onPress={allowCalendar} />
+        ) : null}
       </Section>
       <Section title="Weather">
         <ToggleRow title="Show weather" subtitle="Free forecast from Open-Meteo" value={st.weather.enabled} onChange={v => updateSettings({weather: {enabled: v}})} />

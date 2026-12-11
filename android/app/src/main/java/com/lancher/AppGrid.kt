@@ -291,8 +291,10 @@ class AppGridView(context: Context) : FrameLayout(context) {
   private var badges: Map<String, Int> = emptyMap()
   internal var style: GridStyle? = null
     private set
-  /** The A–Z letters were used: the whole list, A to Z, until the drawer closes. */
+  /** The A–Z letters were used: the list is A to Z until the drawer closes. */
   private var azMode = false
+  /** A letter was just held: every app, even if React has not cleared its filter yet. */
+  private var everyApp = false
   private var lit: String? = null
 
   private var nextApps: String? = null
@@ -448,6 +450,7 @@ class AppGridView(context: Context) : FrameLayout(context) {
       nextOrder = null
       val array = JSONArray(it)
       order = IntArray(array.length()) { i -> array.getInt(i) }
+      everyApp = false
       changed = true
     }
     nextBadges?.let {
@@ -467,14 +470,22 @@ class AppGridView(context: Context) : FrameLayout(context) {
       refresh()
       manager.scrollToPositionWithOffset(0, 0)
     } else if (changed) {
+      val before = shown
       refresh()
+      // A filter picked in A to Z starts from its first app.
+      if (azMode && !shown.contentEquals(before)) manager.scrollToPositionWithOffset(0, 0)
     }
   }
 
   private fun refresh() {
-    // A–Z mode shows every app; `apps` already comes sorted that way.
-    val list = if (azMode) IntArray(apps.size) { it } else order.filter { it < apps.size }.toIntArray()
-    shown = list
+    val wanted = order.filter { it < apps.size }
+    shown = when {
+      !azMode -> wanted.toIntArray()
+      everyApp -> IntArray(apps.size) { it }
+      // `apps` comes sorted A to Z, so sorting the indexes keeps the filtered apps that way.
+      else -> wanted.sorted().toIntArray()
+    }
+    applyPadding()
     adapter.notifyDataSetChanged()
     requestLayout()
   }
@@ -482,7 +493,7 @@ class AppGridView(context: Context) : FrameLayout(context) {
   private fun applyPadding() {
     val s = style ?: return
     // Room below the last row during a slider visit, so every letter can come up to the same place.
-    val room = if (azMode) (height * 0.65f).toInt() else 0
+    val room = if (azMode && shown.size == apps.size) (height * 0.65f).toInt() else 0
     recycler.setPadding(s.sidePx, 0, s.sidePx, s.bottomPx + room)
   }
 
@@ -490,10 +501,12 @@ class AppGridView(context: Context) : FrameLayout(context) {
 
   /** The strip is on this letter: show A to Z, light its apps up and bring them to the middle. */
   fun scrubTo(letter: String) {
-    if (!azMode) {
+    everyApp = true
+    val every = IntArray(apps.size) { it }
+    if (!azMode || !shown.contentEquals(every)) {
       azMode = true
+      if (!shown.contentEquals(every)) refresh()
       applyPadding()
-      if (!order.contentEquals(IntArray(apps.size) { it })) refresh()
       layoutNow()
     }
     lit = letter
