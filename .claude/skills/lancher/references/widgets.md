@@ -71,8 +71,26 @@ lancher.on(function (state) { /* runs now and on every change */ });
 | `lancher.openUrl("https://…")` | opens a link (`tel:`, `geo:` and app links too) |
 | `lancher.hide()` | puts a home widget away until its next moment (`showWhen`) |
 | `lancher.haptic()` | a small tap of vibration |
+| `lancher.run("restart-phone")` | runs `~/.lancher/actions/restart-phone.sh` in Termux in the background; returns a promise of its run (below). Lancher 0.11+ |
 
 There is no access to notifications, contacts, files or the launcher's settings.
+
+### Termux actions
+
+`state.actions` holds the last run of each action, by name:
+`{status: "running" | "ok" | "failed", started, finished?, code?, error?, output?}` (`output` is
+the last few lines it printed). Draw the button from it, so every widget that shows the same
+action agrees, and a second tap while it runs is ignored.
+
+- Only scripts in Termux's `~/.lancher/actions/` folder can run, by plain name (letters, digits,
+  `-`, `_`). A widget never passes a command line. To add an action, write
+  `~/.lancher/actions/<name>.sh` from Termux (the Phone connector's shell).
+- One-time setup: `allow-external-apps = true` in `~/.termux/termux.properties`, and the user
+  taps **Allow** the first time Android asks whether Lancher may run commands in Termux.
+- A failed run shows a toast with the reason (Termux blocks other apps, no such action, the
+  script's last error line).
+- Long-running programs the script starts must be detached (`nohup … &`); the run ends when the
+  script exits. Runs time out after 3 minutes.
 
 ## Design rules
 

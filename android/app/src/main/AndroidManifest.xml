@@ -24,6 +24,8 @@
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+    <!-- Widget buttons run the user's own scripts in Termux (~/.lancher/actions) -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <application
       android:name=".MainApplication"
@@ -93,6 +95,11 @@
             android:name="android.accessibilityservice"
             android:resource="@xml/gesture_service" />
       </service>
+
+      <!-- Termux reports back here when an action finishes -->
+      <receiver
+        android:name=".TermuxResultReceiver"
+        android:exported="false" />
 
       <!-- Claude bridge: commands arrive as broadcasts sent from the phone shell -->
       <receiver

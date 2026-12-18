@@ -177,6 +177,28 @@ export type WidgetShowWhen = 'always' | 'media' | 'playing' | 'charging';
 export type WidgetPosition = 'top' | 'bottom' | 'panel';
 
 /** A widget written in HTML, made and edited over the Claude bridge. */
+/** What Termux reported for one run of a ~/.lancher/actions script. */
+export interface ActionResult {
+  ok: boolean;
+  code?: number;
+  stdout?: string;
+  stderr?: string;
+  error?: string;
+}
+
+/** The last run of one action, as widgets see it in state.actions. */
+export interface ActionRun {
+  status: 'running' | 'ok' | 'failed';
+  /** When it started (epoch ms). */
+  started: number;
+  /** When it finished, once it has. */
+  finished?: number;
+  code?: number;
+  error?: string;
+  /** The last lines it printed. */
+  output?: string;
+}
+
 export interface CustomWidget {
   id: string;
   name: string;

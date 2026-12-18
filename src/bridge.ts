@@ -36,12 +36,14 @@ import {checkForUpdate, installUpdate} from './updates';
 import {norm} from './utils/search';
 import {widgetShown} from './utils/widgetDoc';
 import {
+  ACTION_NAME,
   addCustomWidget,
   changeCustomWidget,
   deleteCustomWidget,
   MAX_HTML,
   MAX_WIDGETS,
   POSITIONS,
+  runAction,
   SHOW_WHEN,
 } from './widgets';
 
@@ -234,6 +236,9 @@ const HELP = {
     'create_widget {name, html, height?, position?:"top"|"bottom"|"panel", width?:"full"|"half", showWhen?:"always"|"media"|"playing"|"charging", enabled?}',
     'update_widget {widget, name?, html? | edits?:[{find,replace}], height?, position?, width?, showWhen?, enabled?, index? (place on the panel)}; for an app widget: {widget:id, position:"home"|"panel", height?, width?, index?}',
     'delete_widget {widget} (custom)', 'remove_widget {id} (app widget)', 'open_panel'],
+  actions: ['run_action {name, wait?} (runs ~/.lancher/actions/<name>.sh in Termux; wait:true answers with the result if it ends within 8 s)',
+    'list_actions (the last run of each, and whether Termux is installed and allowed)',
+    'Widgets run them with lancher.run(name); only scripts in that folder can run.'],
   backup: ['export_layout', 'import_layout {state}'],
   updates: ['check_update', 'install_update (Android may ask the user to confirm on screen)'],
   notes: 'App refs accept a name ("WhatsApp"), package (com.whatsapp) or key. Home index = row * columns + col.',
@@ -249,7 +254,7 @@ export async function handleBridgeCommand(raw: string): Promise<Result> {
   }
   try {
     const out = await run(String(a.cmd ?? 'help'), a);
-    if (a.cmd && !['help', 'ping', 'get_state', 'list_apps', 'get_app', 'export_layout', 'list_icon_packs', 'list_widget_providers', 'list_widgets', 'get_widget', 'check_update'].includes(a.cmd)) {
+    if (a.cmd && !['help', 'ping', 'get_state', 'list_apps', 'get_app', 'export_layout', 'list_icon_packs', 'list_widget_providers', 'list_widgets', 'get_widget', 'check_update', 'list_actions'].includes(a.cmd)) {
       toast(`Claude: ${String(a.cmd).replace(/_/g, ' ')}`);
     }
     return {ok: true, ...out};
@@ -569,6 +574,21 @@ async function run(cmd: string, a: Args): Promise<Record<string, unknown>> {
     case 'delete_widget':
       deleteCustomWidget(resolveCustomWidget(a.widget ?? a.id ?? a.name).id);
       return {};
+    case 'run_action': {
+      const name = String(a.name ?? a.action ?? '');
+      if (!ACTION_NAME.test(name)) {
+        throw new BridgeError('Give name: a script in ~/.lancher/actions, without .sh (letters, digits, - and _)');
+      }
+      const job = runAction(name);
+      if (!a.wait) {
+        job.catch(() => {});
+        return {started: name};
+      }
+      const run = await Promise.race([job, new Promise<null>(r => setTimeout(() => r(null), 8000))]);
+      return run ? {run} : {started: name, note: 'Still running; read list_actions in a moment'};
+    }
+    case 'list_actions':
+      return {termux: native.canRunTermux(), actions: runtime.get().actions};
     case 'open_panel':
       goHome(false);
       openPanel();

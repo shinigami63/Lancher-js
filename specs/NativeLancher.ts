@@ -77,6 +77,10 @@ export interface Spec extends TurboModule {
   // ---- Claude bridge ----
   setBridgeConfig(enabled: boolean, token: string): void;
   bridgeRespond(requestId: string, json: string): void;
+
+  // ---- Termux actions (~/.lancher/actions/<name>.sh) ----
+  runTermuxAction(name: string): Promise<string>;
+  canRunTermux(): string;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('Lancher');

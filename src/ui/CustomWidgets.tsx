@@ -30,6 +30,7 @@ export function useWidgetFeed(place: WidgetPlace): string {
   const hidden = launcher.use(s => s.hidden);
   const renames = launcher.use(s => s.renames);
   const customIcons = launcher.use(s => s.customIcons);
+  const actions = runtime.use(s => s.actions);
   const recent = useMemo(() => newApps(apps, hidden, renames, customIcons), [apps, hidden, renames, customIcons]);
   return useMemo(
     () =>
@@ -49,8 +50,9 @@ export function useWidgetFeed(place: WidgetPlace): string {
         system: {battery: system.battery, charging: system.charging, nextAlarm: system.nextAlarm},
         weather: weather ? {temp: weather.temp, code: weather.code, isDay: weather.isDay, city} : null,
         newApps: recent,
+        actions,
       }),
-    [place, t, media, system.battery, system.charging, system.nextAlarm, weather, city, recent],
+    [place, t, media, system.battery, system.charging, system.nextAlarm, weather, city, recent, actions],
   );
 }
 

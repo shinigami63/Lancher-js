@@ -1,5 +1,6 @@
 import {native} from '../native';
 import type {
+  ActionRun,
   AppInfo,
   BuildInfo,
   LauncherState,
@@ -181,6 +182,8 @@ export interface Runtime {
   dismissedWidgets: string[];
   /** The latest errors each custom widget reported, for fixing it over the bridge. */
   widgetErrors: Record<string, string[]>;
+  /** Termux actions run from widgets or the bridge: the last run of each, by name. */
+  actions: Record<string, ActionRun>;
   material: MaterialColors;
   system: SystemInfo;
   overlays: Overlay[];
@@ -207,6 +210,7 @@ export const runtime = createStore<Runtime>({
   media: null,
   dismissedWidgets: [],
   widgetErrors: {},
+  actions: {},
   material: {},
   system: {},
   overlays: [],

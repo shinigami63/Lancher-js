@@ -3,7 +3,7 @@ import {native} from './native';
 import {launch} from './store/actions';
 import {customKey, placeOnPanel} from './store/panel';
 import {launcher, newId, runtime, toast} from './store/store';
-import type {CustomWidget, MediaInfo, WidgetPosition, WidgetShowWhen} from './types';
+import type {ActionRun, CustomWidget, MediaInfo, WidgetPosition, WidgetShowWhen} from './types';
 import {norm} from './utils/search';
 import {newAppsWidget} from './widgetTemplates/newApps';
 import {nowPlayingWidget} from './widgetTemplates/nowPlaying';
@@ -94,12 +94,48 @@ function findApp(ref: string) {
   );
 }
 
+export const ACTION_NAME = /^[A-Za-z0-9_-]{1,40}$/;
+
+/**
+ * Runs ~/.lancher/actions/<name>.sh in Termux. Only a plain name crosses over, never a command,
+ * and a second tap while it is still running is ignored. Widgets see the run in state.actions.
+ */
+export async function runAction(name: string): Promise<ActionRun> {
+  if (!ACTION_NAME.test(name)) {
+    throw new Error('An action name is letters, digits, - and _ only');
+  }
+  const now = runtime.get().actions[name];
+  if (now?.status === 'running') {
+    return now;
+  }
+  const started = Date.now();
+  const set = (run: ActionRun) => runtime.set(s => ({actions: {...s.actions, [name]: run}}));
+  set({status: 'running', started});
+  native.haptic('tap');
+  let run: ActionRun;
+  try {
+    const r = await native.runTermuxAction(name);
+    const output = (r.stdout || r.stderr || '').trim().split('\n').slice(-6).join('\n');
+    run = r.ok
+      ? {status: 'ok', started, finished: Date.now(), code: r.code ?? 0, output}
+      : {status: 'failed', started, finished: Date.now(), code: r.code, error: r.error || 'It failed', output};
+  } catch (e) {
+    run = {status: 'failed', started, finished: Date.now(), error: e instanceof Error ? e.message : String(e)};
+  }
+  set(run);
+  native.haptic(run.status === 'ok' ? 'confirm' : 'long');
+  if (run.status === 'failed') {
+    toast(`${name}: ${run.error}`);
+  }
+  return run;
+}
+
 /** Links a widget may open. Nothing that reads files or names an Android component. */
 const SAFE_URL = /^(?!(file|content|data|javascript|intent|android-app):)[a-z][a-z0-9+.-]*:/i;
 
 /** Handles a message posted by a widget's page. */
 export function widgetMessage(widgetId: string, raw: string) {
-  let m: {type?: string; action?: string; value?: number; app?: string; url?: string; message?: string};
+  let m: {type?: string; action?: string; value?: number; app?: string; url?: string; message?: string; name?: string};
   try {
     m = JSON.parse(raw);
   } catch {
@@ -129,6 +165,9 @@ export function widgetMessage(widgetId: string, raw: string) {
       break;
     case 'haptic':
       native.haptic('tap');
+      break;
+    case 'run':
+      runAction(String(m.name ?? '')).catch(e => addError(widgetId, `run: ${e instanceof Error ? e.message : e}`));
       break;
     case 'error':
       addError(widgetId, String(m.message ?? 'Unknown error').slice(0, 500));

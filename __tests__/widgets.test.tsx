@@ -264,3 +264,36 @@ describe('the panel add list', () => {
     expect(rows()).toEqual([[NEW_APPS_NAME, false], [NOW_PLAYING_NAME, true]]);
   });
 });
+
+describe('Termux actions', () => {
+  const Native = jest.requireMock('../specs/NativeLancher').default as Record<string, unknown>;
+
+  beforeEach(() => runtime.set({actions: {}}));
+
+  it('runs a named action from a widget and records the result', async () => {
+    const calls: string[] = [];
+    const real = Object.getOwnPropertyDescriptor(Native, 'runTermuxAction');
+    (Native as any).runTermuxAction = (name: string) => {
+      calls.push(name);
+      return Promise.resolve(JSON.stringify({ok: true, code: 0, stdout: 'server up\n'}));
+    };
+    widgetMessage('cw_x', '{"type":"run","name":"restart-phone"}');
+    expect(runtime.get().actions['restart-phone'].status).toBe('running');
+    await flush();
+    await flush();
+    expect(calls).toEqual(['restart-phone']);
+    expect(runtime.get().actions['restart-phone']).toMatchObject({status: 'ok', code: 0, output: 'server up'});
+    if (real) Object.defineProperty(Native, 'runTermuxAction', real);
+    else delete (Native as any).runTermuxAction;
+  });
+
+  it('refuses anything that is not a plain name', async () => {
+    const res = await bridge({cmd: 'run_action', name: 'rm -rf ~'});
+    expect(res.ok).toBe(false);
+    expect(runtime.get().actions).toEqual({});
+  });
+
+  it('gives widgets lancher.run', () => {
+    expect(widgetDocument('<p>x</p>')).toContain("run: function(name)");
+  });
+});

@@ -1,6 +1,7 @@
 import {DeviceEventEmitter, EmitterSubscription} from 'react-native';
 import Native from '../specs/NativeLancher';
 import type {
+  ActionResult,
   AppInfo,
   AppNotifications,
   BuildInfo,
@@ -93,6 +94,11 @@ export const native = {
 
   setBridgeConfig: (enabled: boolean, token: string) => Native.setBridgeConfig(enabled, token),
   bridgeRespond: (id: string, json: string) => Native.bridgeRespond(id, json),
+
+  runTermuxAction: async (name: string): Promise<ActionResult> =>
+    parse<ActionResult>(await Native.runTermuxAction(name), {ok: false, error: 'No answer'}),
+  canRunTermux: (): {installed: boolean; allowed: boolean} =>
+    parse(Native.canRunTermux(), {installed: false, allowed: false}),
 };
 
 export type NativeEvent =

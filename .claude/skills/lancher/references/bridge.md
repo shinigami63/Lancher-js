@@ -146,6 +146,15 @@ The bridge's own settings (on/off, token) cannot be changed through the bridge.
 
 How to write a widget's HTML, with the `window.lancher` API and an example: [widgets.md](references/widgets.md).
 
+### Termux actions (0.11+)
+
+| Command | Arguments |
+|---|---|
+| `run_action` | `name` (a script in `~/.lancher/actions`, without `.sh`), `wait?: true` to answer with the result if it ends within 8 s |
+| `list_actions` | the last run of each action, and `termux: {installed, allowed}` |
+
+Widgets run the same actions with `lancher.run(name)`; see `widgets.md`.
+
 ### Backup
 
 | Command | Arguments |

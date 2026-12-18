@@ -11,7 +11,7 @@ const SCRIPT = `
   function call(fn){ try { fn(api.state); } catch (e) { send({type:'error', message:String(e && e.message || e)}); } }
   function media(action, value){ send({type:'media', action:action, value:value || 0}); }
   var api = {
-    state: {ready:false, media:null, theme:{}, system:{}, weather:null, place:'home', newApps:[]},
+    state: {ready:false, media:null, theme:{}, system:{}, weather:null, place:'home', newApps:[], actions:{}},
     on: function(fn){ subs.push(fn); if (api.state.ready) call(fn); },
     media: {
       playPause: function(){ media('playPause'); },
@@ -31,8 +31,24 @@ const SCRIPT = `
     launch: function(app){ send({type:'launch', app:String(app)}); },
     openUrl: function(url){ send({type:'open', url:String(url)}); },
     hide: function(){ send({type:'hide'}); },
-    haptic: function(){ send({type:'haptic'}); }
+    haptic: function(){ send({type:'haptic'}); },
+    // Runs ~/.lancher/actions/<name>.sh in Termux; resolves with its run once it finishes.
+    run: function(name){
+      name = String(name);
+      var asked = Date.now();
+      send({type:'run', name:name});
+      return new Promise(function(resolve){ waits.push({name:name, asked:asked, resolve:resolve}); });
+    }
   };
+  var waits = [];
+  function settle(){
+    var runs = api.state.actions || {};
+    waits = waits.filter(function(w){
+      var r = runs[w.name];
+      if (r && r.status !== 'running' && r.finished >= w.asked - 1000) { w.resolve(r); return false; }
+      return true;
+    });
+  }
   window.lancher = api;
   window.__lancher = function(next){
     for (var k in next) api.state[k] = next[k];
@@ -40,6 +56,7 @@ const SCRIPT = `
     var theme = next.theme || {}, style = document.documentElement.style;
     for (var name in theme) style.setProperty('--' + name, theme[name]);
     subs.forEach(call);
+    settle();
   };
   // The values are there for the first paint, then the launcher is told it can show the widget.
   document.addEventListener('DOMContentLoaded', function(){

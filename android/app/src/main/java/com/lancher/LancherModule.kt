@@ -36,6 +36,8 @@ import androidx.fragment.app.FragmentActivity
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.modules.core.PermissionAwareActivity
+import com.facebook.react.modules.core.PermissionListener
 import com.lancher.specs.NativeLancherSpec
 import org.json.JSONArray
 import org.json.JSONObject
@@ -680,6 +682,46 @@ class LancherModule(private val ctx: ReactApplicationContext) :
     }
     if (!ok) promise.resolve("")
   }
+
+  // ------------------------------------------------------- Termux actions
+
+  /** Runs ~/.lancher/actions/<name>.sh in Termux; resolves with the result as JSON. */
+  override fun runTermuxAction(name: String, promise: Promise) = ui {
+    val reply = { r: JSONObject -> promise.resolve(r.toString()) }
+    if (!TermuxRunner.NAME.matches(name)) {
+      reply(TermuxRunner.failure("An action name is letters, digits, - and _ only"))
+      return@ui
+    }
+    if (!TermuxRunner.installed(ctx)) {
+      reply(TermuxRunner.failure("Termux isn't installed"))
+      return@ui
+    }
+    if (TermuxRunner.allowed(ctx)) {
+      TermuxRunner.run(ctx, name, reply)
+      return@ui
+    }
+    // Android asks the user once: "Allow Lancher to run commands in Termux environment?"
+    val activity = ctx.currentActivity as? PermissionAwareActivity
+    if (activity == null) {
+      reply(TermuxRunner.failure("Open Lancher and try again, to allow it to run Termux commands"))
+      return@ui
+    }
+    val code = nextRequest++
+    activity.requestPermissions(arrayOf(TermuxRunner.PERMISSION), code, PermissionListener { requestCode, _, results ->
+      if (requestCode != code) return@PermissionListener false
+      if (results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED) {
+        TermuxRunner.run(ctx, name, reply)
+      } else {
+        reply(TermuxRunner.failure("Lancher isn't allowed to run Termux commands (Android › Apps › Lancher › Permissions)"))
+      }
+      true
+    })
+  }
+
+  override fun canRunTermux(): String = JSONObject()
+      .put("installed", TermuxRunner.installed(ctx))
+      .put("allowed", TermuxRunner.allowed(ctx))
+      .toString()
 
   // ----------------------------------------------------------- Claude bridge
 
