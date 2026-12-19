@@ -7,15 +7,42 @@ grid and gestures, set wallpapers and icons, and make its own widgets.
 
 ## Turn it on
 
-1. Open Lancher › Settings › **Claude bridge** and switch it on.
-2. A random token is made for you. Tap **Share setup message** and paste it into your chat with
-   Claude. Anyone without the token is refused.
+1. Open Lancher › Settings › **Claude bridge** and switch it on. A random token is made for you.
+2. Tap **Connect automatically**. Lancher puts the address and token on your phone, in two places
+   only Claude's shell can reach, so nobody has to paste them into a chat:
+   - Termux: `~/.lancher/bridge.env` and `bridge.json`, plus a `lancher` helper script. Needs Termux
+     installed with `allow-external-apps = true`; Android asks once whether Lancher may run Termux
+     commands.
+   - Lancher's own folder, `Android/data/com.lancher/files/bridge.env`, which Shizuku or adb can read.
+   After the first time Lancher keeps these files up to date by itself (a new token rewrites them,
+   switching the bridge off removes them).
 3. Optional: tap **Allow images from your phone** so Claude can use your photos as wallpapers and
    icons.
 
-**New token** in the same page makes old ones stop working at once.
+**Share setup message** still works as a fallback: it holds the token and an example command.
+**New token** makes old ones stop working at once.
 
 ## Sending a command
+
+Lancher listens on `127.0.0.1:47615` (the phone itself, nothing else can reach it). Post the
+command as the body, with the token in a header:
+
+```sh
+curl -s -H "X-Lancher-Token: $LANCHER_TOKEN" --data-binary '{"cmd":"get_state"}' http://127.0.0.1:47615/cmd
+```
+
+The body of the answer is the JSON result, with no `data="..."` wrapper and a 30 second limit.
+
+- `ok` is `true` on success. On failure you get `{"ok":false,"error":"…"}` with the reason.
+- `GET /ping` answers without a token, to check that the endpoint is up.
+- Lancher must be running (press Home once after a reboot).
+- Requests from a browser, or to any host name other than `127.0.0.1` or `localhost`, are refused.
+- In Termux, the helper does it all: `~/.lancher/lancher get_state`, or
+  `~/.lancher/lancher '{"cmd":"list_apps","filter":"wa"}'`.
+- `tools/lancher.sh` does the same from any shell (it reads the token from the files above) and
+  falls back to a broadcast.
+
+### Broadcast (fallback)
 
 ```sh
 am broadcast -p com.lancher -a com.lancher.COMMAND \
@@ -23,24 +50,9 @@ am broadcast -p com.lancher -a com.lancher.COMMAND \
   --es cmd '{"cmd":"get_state"}'
 ```
 
-The answer is the `data="…"` part of the output:
-
-```
-Broadcasting: Intent { act=com.lancher.COMMAND flg=0x400000 pkg=com.lancher (has extras) }
-Broadcast completed: result=1, data="{"ok":true,"settings":{…}}"
-```
-
-- `ok` is `true` on success. On failure you get `{"ok":false,"error":"…"}` with the reason.
-- Lancher must be running (press Home once after a reboot). Answers time out after 9 seconds.
-- If quoting gets awkward, send the JSON base64-encoded as `cmd64` instead of `cmd`:
-
-```sh
-CMD=$(printf '%s' '{"cmd":"create_folder","name":"Shop","apps":["Amazon","SHEIN","Temu"]}' | base64 -w0)
-am broadcast -p com.lancher -a com.lancher.COMMAND --es token "$TOKEN" --es cmd64 "$CMD"
-```
-
-`tools/lancher.sh` wraps this. Put the token in `LANCHER_TOKEN` and run
-`tools/lancher.sh '{"cmd":"help"}'`. It prints only the JSON answer.
+The answer is the `data="…"` part of the output. Android gives a broadcast about 9 seconds, and in
+Termux `am` often prints nothing (run it through Shizuku then). If quoting gets awkward, send the
+JSON base64-encoded as `cmd64` instead of `cmd`.
 
 Commands that change something show a short "Claude: …" note on the phone.
 
@@ -189,6 +201,13 @@ How to write a widget's HTML, with the `window.lancher` API and an example: [wid
 |---|---|
 | `export_layout` | returns `state`, the whole layout without the token or usage history |
 | `import_layout` | `state` from `export_layout` |
+| `list_backups` | the automatic safety copies, newest first |
+| `restore_backup` | `name?` (newest by default). Saves the current layout first, so a restore can be undone too |
+
+**Safety copies.** Before `reset_home`, `delete_folder`, `delete_category`, `import_layout`,
+`set_home` and `set_dock`, Lancher saves the whole layout on the phone (the last 20 are kept, never
+with the token) and names it in the answer's `backup` field. If the copy can't be saved, the command
+doesn't run.
 
 ### Updates
 

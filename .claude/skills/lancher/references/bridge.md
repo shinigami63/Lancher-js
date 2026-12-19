@@ -161,6 +161,12 @@ Widgets run the same actions with `lancher.run(name)`; see `widgets.md`.
 |---|---|
 | `export_layout` | returns `state`, the whole layout without the token or usage history |
 | `import_layout` | `state` from `export_layout` |
+| `list_backups` | the automatic safety copies, newest first (`name`, `size`, `time`) |
+| `restore_backup` | `name?` (newest by default). Saves the current layout first, so a restore can be undone too; answers with `restored` and `undo` |
+
+Lancher saves a safety copy before `reset_home`, `delete_folder`, `delete_category`, `import_layout`,
+`set_home` and `set_dock` (the last 20 are kept, never with the token) and names it in the answer's
+`backup` field. If the copy can't be saved, the command does not run.
 
 ### Updates
 

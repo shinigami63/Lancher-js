@@ -219,6 +219,31 @@ function summary() {
   };
 }
 
+/**
+ * Commands that throw away part of the layout. A copy is saved first (kept on the phone, the last
+ * 20), and restore_backup puts it back. If the copy can't be saved, the command doesn't run.
+ */
+const SAFETY_BACKUP = new Set(['reset_home', 'delete_folder', 'delete_category', 'import_layout', 'set_home', 'set_dock']);
+
+/** The whole layout, as export_layout and the safety backups write it (never with the token). */
+function snapshot() {
+  const s = launcher.get();
+  return {...s, settings: {...s.settings, bridge: {enabled: true, token: ''}}, usage: {}};
+}
+
+/** Replaces the layout with a saved one, keeping this phone's bridge settings and usage counts. */
+function applyLayout(state: unknown) {
+  if (!state || typeof state !== 'object') {
+    throw new BridgeError('Give state (from export_layout)');
+  }
+  const cur = launcher.get();
+  const next = normalizeState(deepMerge(createDefaultState(), state as Record<string, unknown>));
+  next.settings.bridge = cur.settings.bridge;
+  next.usage = cur.usage;
+  launcher.replace(next);
+  reloadApps();
+}
+
 const HELP = {
   read: ['help', 'get_state', 'list_apps {filter?, category?, color?}', 'get_app {app}', 'list_icon_packs', 'list_widget_providers'],
   apps: ['launch {app}', 'hide {app|apps}', 'unhide {app|apps}', 'rename_app {app, name|null}',
@@ -239,7 +264,10 @@ const HELP = {
   actions: ['run_action {name, wait?} (runs ~/.lancher/actions/<name>.sh in Termux; wait:true answers with the result if it ends within 8 s)',
     'list_actions (the last run of each, and whether Termux is installed and allowed)',
     'Widgets run them with lancher.run(name); only scripts in that folder can run.'],
-  backup: ['export_layout', 'import_layout {state}'],
+  backup: ['export_layout', 'import_layout {state}',
+    'list_backups (the automatic safety copies, newest first)',
+    'restore_backup {name?} (newest by default; saves the current layout first, so it can be undone too)',
+    'A safety copy is saved before reset_home, delete_folder, delete_category, import_layout, set_home and set_dock; the answer names it in "backup".'],
   updates: ['check_update', 'install_update (Android may ask the user to confirm on screen)'],
   notes: 'App refs accept a name ("WhatsApp"), package (com.whatsapp) or key. Home index = row * columns + col.',
 };
@@ -253,11 +281,20 @@ export async function handleBridgeCommand(raw: string): Promise<Result> {
     a = {cmd: raw.trim()};
   }
   try {
-    const out = await run(String(a.cmd ?? 'help'), a);
-    if (a.cmd && !['help', 'ping', 'get_state', 'list_apps', 'get_app', 'export_layout', 'list_icon_packs', 'list_widget_providers', 'list_widgets', 'get_widget', 'check_update', 'list_actions'].includes(a.cmd)) {
+    const name = String(a.cmd ?? 'help');
+    let backup: string | undefined;
+    if (SAFETY_BACKUP.has(name)) {
+      try {
+        backup = await native.saveAutoBackup(name, JSON.stringify(snapshot()));
+      } catch {
+        return {ok: false, error: 'Could not save a safety backup first, so nothing was changed.'};
+      }
+    }
+    const out = await run(name, a);
+    if (a.cmd && !['help', 'ping', 'get_state', 'list_apps', 'get_app', 'export_layout', 'list_icon_packs', 'list_widget_providers', 'list_widgets', 'get_widget', 'check_update', 'list_actions', 'list_backups'].includes(a.cmd)) {
       toast(`Claude: ${String(a.cmd).replace(/_/g, ' ')}`);
     }
-    return {ok: true, ...out};
+    return {ok: true, ...out, ...(backup ? {backup} : {})};
   } catch (e) {
     return {ok: false, error: e instanceof Error ? e.message : String(e)};
   }
@@ -593,21 +630,29 @@ async function run(cmd: string, a: Args): Promise<Record<string, unknown>> {
       goHome(false);
       openPanel();
       return {panel: panelNames()};
-    case 'export_layout': {
-      const s = launcher.get();
-      return {state: {...s, settings: {...s.settings, bridge: {enabled: true, token: ''}}, usage: {}}};
-    }
-    case 'import_layout': {
-      if (!a.state || typeof a.state !== 'object') {
-        throw new BridgeError('Give state (from export_layout)');
-      }
-      const cur = launcher.get();
-      const next = normalizeState(deepMerge(createDefaultState(), a.state));
-      next.settings.bridge = cur.settings.bridge;
-      next.usage = cur.usage;
-      launcher.replace(next);
-      reloadApps();
+    case 'export_layout':
+      return {state: snapshot()};
+    case 'import_layout':
+      applyLayout(a.state);
       return {};
+    case 'list_backups':
+      return {backups: await native.listAutoBackups()};
+    case 'restore_backup': {
+      const list = await native.listAutoBackups();
+      const name = a.name ? String(a.name) : list[0]?.name;
+      if (!name) {
+        throw new BridgeError('There are no safety backups yet.');
+      }
+      let state: unknown;
+      try {
+        state = JSON.parse(await native.readAutoBackup(name));
+      } catch {
+        throw new BridgeError(`No backup called "${name}". Use list_backups.`);
+      }
+      // Save where things stand now first, so the restore can be undone as well.
+      const undo = await native.saveAutoBackup('before-restore', JSON.stringify(snapshot()));
+      applyLayout(state);
+      return {restored: name, undo};
     }
     case 'go_home':
       goHome();

@@ -77,6 +77,10 @@ export interface Spec extends TurboModule {
   // ---- Claude bridge ----
   setBridgeConfig(enabled: boolean, token: string): void;
   bridgeRespond(requestId: string, json: string): void;
+  writeBridgeFiles(): Promise<string>;
+  saveAutoBackup(tag: string, json: string): Promise<string>;
+  listAutoBackups(): Promise<string>;
+  readAutoBackup(name: string): Promise<string>;
 
   // ---- Termux actions (~/.lancher/actions/<name>.sh) ----
   runTermuxAction(name: string): Promise<string>;

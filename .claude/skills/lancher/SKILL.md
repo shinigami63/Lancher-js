@@ -23,22 +23,42 @@ bridge is nicer, if you can run shell commands on the phone. If you can't, give 
 
 ## The Claude bridge
 
-Lancher listens for commands sent as Android broadcasts and replies in the same call. Anything
-that can run a shell command on the phone works: the Phone connector's shell or Shizuku tool,
+Lancher listens for commands on a local address on the phone (127.0.0.1:47615) and replies in the
+same call; Android broadcasts still work as a fallback. Anything that can run a shell command on
+the phone works: the Phone connector's shell or Shizuku tool,
 Termux, or `adb shell` from a computer.
 
 ### Before the first command
 
-- **The bridge must be on** and you need its **token**. The user turns it on in Lancher ›
-  Settings › Claude bridge, then taps **Share setup message** and pastes it into the chat. The
-  message holds the token and an example command. If you don't have a token, ask for exactly
-  that.
+- **The bridge must be on** and you need its **token**. Don't ask the user for it: Lancher keeps it
+  in a file on the phone. Look there first. In the Phone connector's Termux shell:
+  `cat ~/.lancher/bridge.env` (it holds `LANCHER_URL` and `LANCHER_TOKEN`). If that file isn't
+  there, through Shizuku: `rish -c 'cat /sdcard/Android/data/com.lancher/files/bridge.env' </dev/null`.
+  Only if neither exists, ask the user to open Lancher › Settings › Claude bridge, switch it on and
+  tap **Connect automatically** (or, if that can't work, **Share setup message** and paste it).
 - The token is a password for the launcher. Use it in commands, but don't save it to memory or
-  notes, and don't repeat it back in your replies more than needed. If it might have leaked, the
-  user taps **New token** on the same page.
+  notes, and don't repeat it back in your replies more than needed: read it from the phone each
+  time you need it. If it might have leaked, the user taps **New token** on the same page.
 - Lancher must be running. After a reboot, the user presses Home once.
 
 ### Sending a command
+
+In Termux (the Phone connector), the helper Lancher writes does it all and prints only the JSON:
+
+```sh
+~/.lancher/lancher get_state
+~/.lancher/lancher '{"cmd":"list_apps","filter":"wa"}'
+```
+
+Without it, or from another shell, post the command to the local endpoint (no 9 second limit):
+
+```sh
+. ~/.lancher/bridge.env
+printf '%s' '{"cmd":"get_state"}' | curl -s -H "X-Lancher-Token: $LANCHER_TOKEN" --data-binary @- "$LANCHER_URL/cmd"
+```
+
+`curl -s "$LANCHER_URL/ping"` answers without a token, to check that the endpoint is up. If it
+can't be reached (an older build, or no token file), fall back to a broadcast:
 
 ```sh
 am broadcast -p com.lancher -a com.lancher.COMMAND --es token "TOKEN" --es cmd '{"cmd":"get_state"}'
@@ -52,8 +72,10 @@ Broadcast completed: result=1, data="{"ok":true,…}"
 
 - `"ok":true` means it worked. On failure you get `{"ok":false,"error":"…"}` with a reason
   written for people; read it and act on it.
-- Quoting JSON through a tool's shell is error-prone. For anything with spaces, quotes,
-  emoji or non-English text, send it base64-encoded as `cmd64` instead of `cmd`:
+- Quoting JSON through a tool's shell is error-prone. With the endpoint, pipe the JSON in with
+  `printf '%s'` as above (or write it to a file and use `--data-binary @file`). With a broadcast,
+  for anything with spaces, quotes, emoji or non-English text, send it base64-encoded as `cmd64`
+  instead of `cmd`:
 
   ```sh
   CMD=$(printf '%s' '{"cmd":"create_folder","name":"Shop","apps":["Amazon","SHEIN","Temu"]}' | base64 -w0)
@@ -72,8 +94,8 @@ Broadcast completed: result=1, data="{"ok":true,…}"
 - If `am` fails with a permission error about users ("asks to run as user -2" or
   INTERACT_ACROSS_USERS), add `--user 0` after `broadcast`. If it still fails, run it through
   Shizuku (shell identity) or adb.
-- Answers time out after about 9 seconds. A big `get_state` or `list_apps` can print a lot; it
-  is fine to filter `list_apps` with `filter`, `category` or `color`.
+- The endpoint answers within 30 seconds; a broadcast only gets about 9. A big `get_state` or
+  `list_apps` can print a lot; it is fine to filter `list_apps` with `filter`, `category` or `color`.
 - `{"cmd":"help"}` lists every command the installed version knows. If a command in this skill
   comes back as unknown, the phone has an older build: check `help`, or suggest updating
   (Settings › Updates).
@@ -90,7 +112,8 @@ Broadcast completed: result=1, data="{"ok":true,…}"
   the whole dock, so build the new list from `get_state` and change only what was asked.
   `reset_home`, `delete_category`, `delete_folder` and `import_layout` undo the user's own
   arrangement. Say what will change and get a yes before running those, unless the user already
-  asked for exactly that.
+  asked for exactly that. Lancher saves a safety copy first (the answer names it in `backup`, and
+  `restore_backup` puts it back), but still ask.
 - **One call per idea.** Make a folder with all its apps in one `create_folder` call, not
   one app at a time; set several settings in one `set_settings` patch.
 - **Check, then report.** After changing things, read `get_state` again and tell the user
@@ -121,7 +144,7 @@ Broadcast completed: result=1, data="{"ok":true,…}"
 | Change a widget | `get_widget`, then `update_widget {widget, edits:[…]}` |
 | Resize or move a widget | `update_widget {widget, height, width, position, index}` |
 | Gestures | `set_settings {patch:{gestures:{doubleTap:{type:"lock"}, swipeLeft:{type:"app", app:"<key>"}}}}` |
-| A backup before big changes | `export_layout`; restore with `import_layout {state}` |
+| A backup before big changes | `export_layout`; restore with `import_layout {state}`. Lancher also saves a safety copy by itself before `reset_home`, `delete_folder`, `delete_category`, `import_layout`, `set_home` and `set_dock`; see them with `list_backups` and put one back with `restore_backup {name?}` (newest by default) |
 | Is there an update? | `check_update`; `install_update` (the user still taps Update on the phone) |
 
 Settings keys and values, gesture types, colour names and more examples are in
@@ -131,7 +154,8 @@ Settings keys and values, gesture types, colour names and more examples are in
 
 The bridge deliberately can't do these. Tell the user the taps (see `references/features.md`):
 
-- Turning the bridge on or off, or changing its token.
+- Turning the bridge on or off, changing its token, or tapping **Connect automatically** (once, so
+  the token file is on the phone for you to read).
 - Adding an Android app widget (Android shows its own picker): widget panel › ＋, or
   long-press empty home › Widgets. Moving, resizing and removing work through the bridge, and
   Claude can create its own custom widgets without any taps.
@@ -147,7 +171,8 @@ The bridge deliberately can't do these. Tell the user the taps (see `references/
 | What you see | What it means / what to do |
 |---|---|
 | `Claude bridge is off…` | Ask the user to switch it on: Settings › Claude bridge |
-| `Wrong or missing token.` | The token changed or was mistyped; ask for a fresh setup message |
+| `Wrong or missing token.` | The token changed: read the token file again (Lancher rewrites it); if that fails, ask the user to tap Connect automatically |
+| `curl: (7)`, connection refused on 127.0.0.1:47615 | Lancher isn't running (press Home once), the bridge is off, or the build is older than 0.12: use the broadcast fallback |
 | `Lancher is not running…` | Ask them to press Home once, then retry |
 | `Timed out waiting for the launcher…` | Lancher is busy or was closed; press Home, retry once |
 | No `data=` in the output, `result=0` | Lancher is not installed, or the package/action is misspelt |

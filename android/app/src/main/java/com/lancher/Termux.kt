@@ -87,6 +87,30 @@ object TermuxRunner {
     }
   }
 
+  /**
+   * Runs a shell script in Termux in the background and doesn't wait for it. The script is
+   * Lancher's own (never a widget's or Claude's); [args] arrive in it as $1, $2, ...
+   */
+  fun shell(ctx: Context, script: String, args: List<String>, label: String): Boolean {
+    val intent = Intent("com.termux.RUN_COMMAND")
+        .setClassName(PACKAGE, "com.termux.app.RunCommandService")
+        .putExtra("com.termux.RUN_COMMAND_PATH", BASH)
+        .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-c", script, "lancher") + args.toTypedArray())
+        .putExtra("com.termux.RUN_COMMAND_WORKDIR", HOME)
+        .putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+        .putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", label)
+    return try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        ctx.startForegroundService(intent)
+      } else {
+        ctx.startService(intent)
+      }
+      true
+    } catch (_: Exception) {
+      false
+    }
+  }
+
   /** Termux's answer, turned into {ok, code, stdout, stderr, error}. */
   fun answered(intent: Intent) {
     val id = intent.getIntExtra("id", -1)

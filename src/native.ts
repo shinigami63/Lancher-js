@@ -25,6 +25,17 @@ function parse<T>(json: string, fallback: T): T {
   }
 }
 
+export type AutoBackup = {name: string; size: number; time: number};
+
+export type BridgeFilesResult = {
+  error?: string;
+  running?: boolean;
+  appFolder?: string;
+  termuxInstalled?: boolean;
+  termuxAllowed?: boolean;
+  termuxFilesRequested?: boolean;
+};
+
 /** Typed wrapper around the native module. */
 export const native = {
   loadState: (): string => Native.loadState(),
@@ -94,6 +105,10 @@ export const native = {
 
   setBridgeConfig: (enabled: boolean, token: string) => Native.setBridgeConfig(enabled, token),
   bridgeRespond: (id: string, json: string) => Native.bridgeRespond(id, json),
+  writeBridgeFiles: async (): Promise<BridgeFilesResult> => parse<BridgeFilesResult>(await Native.writeBridgeFiles(), {error: 'No answer'}),
+  saveAutoBackup: (tag: string, json: string): Promise<string> => Native.saveAutoBackup(tag, json),
+  listAutoBackups: async (): Promise<AutoBackup[]> => parse<AutoBackup[]>(await Native.listAutoBackups(), []),
+  readAutoBackup: (name: string): Promise<string> => Native.readAutoBackup(name),
 
   runTermuxAction: async (name: string): Promise<ActionResult> =>
     parse<ActionResult>(await Native.runTermuxAction(name), {ok: false, error: 'No answer'}),

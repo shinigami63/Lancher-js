@@ -730,6 +730,73 @@ class LancherModule(private val ctx: ReactApplicationContext) :
         .putBoolean("enabled", enabled)
         .putString("token", token)
         .apply()
+    LocalEndpoint.apply(ctx, enabled, token)
+  }
+
+  /** Rewrites the files Claude reads the endpoint and token from; asks for Termux access if needed. */
+  override fun writeBridgeFiles(promise: Promise) = ui {
+    val finish = {
+      promise.resolve(BridgeFiles.write(ctx, LocalEndpoint.currentToken(), force = true).toString())
+    }
+    try {
+      if (LocalEndpoint.currentToken().isEmpty()) {
+        promise.resolve(JSONObject().put("error", "Turn the bridge on first").toString())
+        return@ui
+      }
+      val activity = ctx.currentActivity as? PermissionAwareActivity
+      if (!TermuxRunner.installed(ctx) || TermuxRunner.allowed(ctx) || activity == null) {
+        finish()
+        return@ui
+      }
+      val code = nextRequest++
+      activity.requestPermissions(arrayOf(TermuxRunner.PERMISSION), code, PermissionListener { requestCode, _, _ ->
+        if (requestCode != code) return@PermissionListener false
+        finish()
+        true
+      })
+    } catch (e: Exception) {
+      promise.resolve(JSONObject().put("error", e.message ?: "Could not write the files").toString())
+    }
+  }
+
+  // ------------------------------------------------- safety backups (bridge)
+
+  private fun backupDir(): File = File(ctx.filesDir, "backups").apply { mkdirs() }
+
+  private fun backupFiles(): List<File> =
+      backupDir().listFiles { f -> f.name.startsWith("auto-") && f.name.endsWith(".json") }
+          ?.sortedByDescending { it.name } ?: emptyList()
+
+  /** Saves a copy of the layout before a command that throws part of it away; keeps the last 20. */
+  override fun saveAutoBackup(tag: String, json: String, promise: Promise) = bg(promise) {
+    val newest = backupFiles().firstOrNull()
+    if (newest != null && newest.readText() == json) {
+      newest.name
+    } else {
+      val safe = tag.replace(Regex("[^A-Za-z0-9_-]"), "").take(30)
+      val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+      var file = File(backupDir(), "auto-$stamp-$safe.json")
+      var n = 2
+      while (file.exists()) file = File(backupDir(), "auto-$stamp-$safe-${n++}.json")
+      file.writeText(json)
+      backupFiles().drop(20).forEach { it.delete() }
+      file.name
+    }
+  }
+
+  override fun listAutoBackups(promise: Promise) = bg(promise) {
+    val out = JSONArray()
+    backupFiles().forEach {
+      out.put(JSONObject().put("name", it.name).put("size", it.length()).put("time", it.lastModified()))
+    }
+    out.toString()
+  }
+
+  override fun readAutoBackup(name: String, promise: Promise) = bg(promise) {
+    if (!Regex("auto-[A-Za-z0-9_-]+\\.json").matches(name)) throw IllegalArgumentException("Not a backup name")
+    val f = File(backupDir(), name)
+    if (!f.exists()) throw IllegalArgumentException("No backup called $name")
+    f.readText()
   }
 
   override fun bridgeRespond(requestId: String, json: String) = BridgeHub.respond(requestId, json)

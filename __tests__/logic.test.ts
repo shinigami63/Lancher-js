@@ -31,8 +31,21 @@ const mockApps: AppInfo[] = [
   app('Netflix', 'com.netflix.mediaclient', {colors: ['red', 'black']}),
 ];
 
+const mockBackups: {name: string; json: string}[] = [];
+
 jest.mock('../specs/NativeLancher', () => {
   const stub: Record<string, unknown> = {
+    saveAutoBackup: (tag: string, json: string) => {
+      const name = `auto-${String(mockBackups.length + 1).padStart(3, '0')}-${tag}.json`;
+      mockBackups.push({name, json});
+      return Promise.resolve(name);
+    },
+    listAutoBackups: () =>
+      Promise.resolve(JSON.stringify([...mockBackups].reverse().map(b => ({name: b.name, size: b.json.length, time: 0})))),
+    readAutoBackup: (name: string) => {
+      const b = mockBackups.find(x => x.name === name);
+      return b ? Promise.resolve(b.json) : Promise.reject(new Error('No backup'));
+    },
     loadState: () => '',
     getApps: () => Promise.resolve(JSON.stringify(mockApps)),
     launchApp: () => Promise.resolve(true),
@@ -200,6 +213,29 @@ describe('Claude bridge', () => {
     expect(s.home[2]?.type).toBe('folder');
     expect((await send({cmd: 'set_dock', apps: ['YouTube', 'Camera']})).ok).toBe(true);
     expect(launcher.get().dock.slice(0, 2)).toEqual([mockApps[4].key, mockApps[5].key]);
+  });
+
+  it('saves a safety backup before destructive commands and can restore it', async () => {
+    const homeBefore = launcher.get().home;
+    const dockBefore = launcher.get().dock;
+    const reset = await send({cmd: 'reset_home'});
+    expect(reset.ok).toBe(true);
+    expect(String(reset.backup)).toContain('reset_home');
+    expect(launcher.get().home.every(c => c === null)).toBe(true);
+
+    expect(((await send({cmd: 'list_backups'})).backups as {name: string}[])[0].name).toBe(reset.backup);
+
+    const restored = await send({cmd: 'restore_backup'});
+    expect(restored.ok).toBe(true);
+    expect(restored.restored).toBe(reset.backup);
+    expect(String(restored.undo)).toContain('before-restore');
+    expect(launcher.get().home).toEqual(homeBefore);
+    expect(launcher.get().dock).toEqual(dockBefore);
+    // The bridge's own settings are never swapped out by a restore.
+    expect(launcher.get().settings.bridge).toEqual(createDefaultState().settings.bridge);
+
+    expect((await send({cmd: 'delete_folder', folder: 'Shop'})).backup).toBeTruthy();
+    expect((await send({cmd: 'restore_backup', name: 'auto-999-nope.json'})).ok).toBe(false);
   });
 
   it('hides, renames and exports without the token', async () => {

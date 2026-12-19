@@ -563,20 +563,21 @@ function Claude() {
   const t = useTheme();
   const st = useSettings();
   const bridge = st.bridge;
-  const example = `am broadcast -p com.lancher -a com.lancher.COMMAND --es token ${bridge.token || 'TOKEN'} --es cmd '{"cmd":"get_state"}'`;
+  const example = `curl -s -H "X-Lancher-Token: ${bridge.token || 'TOKEN'}" --data-binary '{"cmd":"get_state"}' http://127.0.0.1:47615/cmd`;
   const setupMessage =
     'Lancher bridge for Claude.\n' +
     `Token: ${bridge.token}\n` +
-    'Send commands from the phone shell like this:\n' +
+    'Send commands from the phone shell like this (the answer is the JSON that comes back):\n' +
     example +
-    '\nThe reply is printed in the "data=" part of the output. Send {"cmd":"help"} to list every command. ' +
+    '\nSend {"cmd":"help"} to list every command. ' +
     'Full guide: docs/CLAUDE_BRIDGE.md in the Lancher-js repo.';
   return (
     <>
       <Txt dim size={14}>
         Lets Claude read and change your launcher from your phone (through a connector that can run
         shell commands): build folders, sort categories, change the layout, theme and wallpaper.
-        Commands only work with the secret token below.
+        Commands only work with the secret token below, and only from this phone. Before Claude
+        resets or replaces part of your layout, Lancher saves a copy it can restore.
       </Txt>
       <Section>
         <ToggleRow
@@ -588,7 +589,25 @@ function Claude() {
           <>
             <Row title="Token" subtitle={bridge.token} />
             <Row title="New token" subtitle="The old one stops working" onPress={() => updateSettings({bridge: {token: randomToken()}})} />
-            <Row title="Share setup message" subtitle="Paste it into your chat with Claude" onPress={() => Share.share({message: setupMessage})} />
+            <Row
+              title="Connect automatically"
+              subtitle="Puts the address and token on your phone (Termux and Lancher's folder) so Claude can find them itself"
+              onPress={async () => {
+                const r = await native.writeBridgeFiles();
+                if (r.error) {
+                  toast(r.error);
+                } else if (!r.running) {
+                  toast("Lancher's local address couldn't start. Try again after pressing Home");
+                } else if (r.termuxFilesRequested) {
+                  toast('Done. Claude can connect by itself now');
+                } else if (!r.termuxInstalled) {
+                  toast("Termux isn't installed. The files are in Lancher's own folder");
+                } else {
+                  toast('Allow Termux commands for Lancher, then try again');
+                }
+              }}
+            />
+            <Row title="Share setup message" subtitle="Only needed if the automatic connection isn't set up" onPress={() => Share.share({message: setupMessage})} />
             <Row
               title="Allow images from your phone"
               subtitle="So Claude can set wallpapers and icons from your photos"

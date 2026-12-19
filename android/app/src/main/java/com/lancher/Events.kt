@@ -33,7 +33,8 @@ object LancherEvents {
  *   am broadcast -p com.lancher -a com.lancher.COMMAND \
  *     --es token <TOKEN> --es cmd '{"cmd":"get_state"}'
  *
- * The JSON reply is returned as the broadcast's result data, which `am` prints.
+ * The JSON reply is returned as the broadcast's result data, which `am` prints. Android gives a
+ * broadcast about 9 seconds, so longer jobs and the usual route are LocalEndpoint (Endpoint.kt).
  */
 class BridgeReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
@@ -74,7 +75,7 @@ object BridgeHub {
 
   fun error(msg: String): String = JSONObject().put("ok", false).put("error", msg).toString()
 
-  fun dispatch(cmd: String, done: (String) -> Unit) {
+  fun dispatch(cmd: String, timeoutMs: Long = 9000, done: (String) -> Unit) {
     val id = UUID.randomUUID().toString()
     waiting[id] = done
     val sent = LancherEvents.emit(
@@ -86,7 +87,7 @@ object BridgeHub {
     }
     main.postDelayed({
       waiting.remove(id)?.invoke(error("Timed out waiting for the launcher to answer."))
-    }, 9000)
+    }, timeoutMs)
   }
 
   fun respond(id: String, json: String) {
