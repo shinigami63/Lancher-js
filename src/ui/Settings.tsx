@@ -309,6 +309,7 @@ function Home() {
         <ToggleRow title="Show seconds" value={st.showSeconds} onChange={v => updateSettings({showSeconds: v})} />
         <ToggleRow title="Greeting" subtitle="Good morning, good evening…" value={st.showGreeting} onChange={v => updateSettings({showGreeting: v})} />
         <ToggleRow title="Battery" value={st.showBattery} onChange={v => updateSettings({showBattery: v})} />
+        <ToggleRow title="Date" subtitle="Today's date. Tap it to open your calendar." value={st.showDate} onChange={v => updateSettings({showDate: v})} />
         <ToggleRow title="Alarms" subtitle="Your next alarm. Tap it to open your alarms." value={st.showAlarm} onChange={v => updateSettings({showAlarm: v})} />
         <ToggleRow
           title="Calendar reminders"

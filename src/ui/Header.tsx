@@ -104,7 +104,7 @@ export function Header() {
   const date = `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()].slice(0, 3)} ${now.getDate()}`;
 
   const info: {key: string; icon?: IconName; text: string; onPress?: () => void}[] = [];
-  info.push({key: 'date', text: date, onPress: () => native.openSystem('calendar')});
+  if (st.showDate) info.push({key: 'date', text: date, onPress: () => native.openSystem('calendar')});
   if (st.weather.enabled && weather) {
     const w = describeWeather(weather.code, weather.isDay);
     info.push({

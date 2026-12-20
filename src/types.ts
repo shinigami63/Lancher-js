@@ -97,6 +97,7 @@ export interface Settings {
   showGreeting: boolean;
   showBattery: boolean;
   showAlarm: boolean;
+  showDate: boolean;
   showCalendar: boolean;
   weather: {
     enabled: boolean;
