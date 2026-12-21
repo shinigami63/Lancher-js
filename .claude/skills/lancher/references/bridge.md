@@ -28,6 +28,7 @@ Look and layout, Settings keys, Widgets, Backup, Updates) · Examples · Notes
 | `get_state` | | settings, home cells, dock, folders, categories, hidden apps, renames, widgets, and `version` (`versionName`, `versionCode`, `sha`) |
 | `list_apps` | `filter?`, `category?`, `color?` | name, package, key, icon colours, categories |
 | `get_app` | `app` | everything Lancher knows about one app |
+| `get_usage` | `app?`, `top?` (1-20, default 5) | how often each app was opened from Lancher and at which hours (phone time): `apps` (count, last, `hours[24]`), `byHour` (total and top apps per hour), `totals`. Recorded whether or not suggestions are shown |
 | `list_icon_packs` | | installed icon packs (use the `pkg` with `set_settings`) |
 | `list_widget_providers` | | widgets that can be added (adding one needs the phone) |
 

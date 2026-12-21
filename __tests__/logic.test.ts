@@ -248,6 +248,29 @@ describe('Claude bridge', () => {
     // A renamed app is still found by its new name.
     expect((await send({cmd: 'get_app', app: 'Chats'})).ok).toBe(true);
   });
+
+  it('reports usage by app and by hour, read-only', async () => {
+    const hours = (h: Record<number, number>) => Array.from({length: 24}, (_, i) => h[i] ?? 0);
+    launcher.set({
+      usage: {
+        [mockApps[4].key]: {count: 5, last: 1700000000000, hours: hours({21: 4, 22: 1})},
+        [mockApps[1].key]: {count: 2, last: 1700000000000, hours: hours({9: 2})},
+      },
+    });
+    const before = JSON.stringify(launcher.get());
+    const r = await send({cmd: 'get_usage'});
+    expect(r.ok).toBe(true);
+    const apps = r.apps as {name: string; count: number; hours: number[]}[];
+    expect(apps.map(x => x.name)).toEqual(['YouTube', 'SHEIN']);
+    expect(apps[0].hours[21]).toBe(4);
+    const byHour = r.byHour as {hour: number; total: number; top: {name: string}[]}[];
+    expect(byHour).toHaveLength(24);
+    expect(byHour[21].top[0].name).toBe('YouTube');
+    expect(byHour[9].total).toBe(2);
+    expect((r.totals as {opens: number}).opens).toBe(7);
+    expect(((await send({cmd: 'get_usage', app: 'shein'})).apps as unknown[]).length).toBe(1);
+    expect(JSON.stringify(launcher.get())).toBe(before);
+  });
 });
 
 describe('wallpaper', () => {

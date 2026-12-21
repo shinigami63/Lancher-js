@@ -244,8 +244,54 @@ function applyLayout(state: unknown) {
   reloadApps();
 }
 
+/**
+ * Read-only view of the usage history Lancher keeps for the drawer's "most used" sort and the
+ * "Suggested for now" row: how often each app was opened from Lancher, and at which hours.
+ */
+function usageReport(a: Args): Record<string, unknown> {
+  const s = launcher.get();
+  const apps = runtime.get().apps;
+  const nameOf = (key: string) => s.renames[key] ?? apps.find(x => x.key === key)?.label ?? key.split('/')[0];
+  let keys = Object.keys(s.usage).filter(k => (s.usage[k]?.count ?? 0) > 0);
+  if (a.app !== undefined) {
+    const key = resolveApp(a.app).key;
+    keys = keys.filter(k => k === key);
+  }
+  const rows = keys
+    .map(key => {
+      const u = s.usage[key];
+      const hours = Array.from({length: 24}, (_, h) => Number(u.hours?.[h]) || 0);
+      return {
+        name: nameOf(key),
+        pkg: apps.find(x => x.key === key)?.pkg ?? key.split('/')[0],
+        key,
+        count: u.count,
+        last: u.last ? new Date(u.last).toISOString() : null,
+        hours,
+      };
+    })
+    .sort((x, y) => y.count - x.count || x.name.localeCompare(y.name));
+  const top = Math.max(1, Math.min(20, Number(a.top) || 5));
+  const byHour = Array.from({length: 24}, (_, hour) => {
+    const opens = rows
+      .filter(r => r.hours[hour] > 0)
+      .map(r => ({name: r.name, count: r.hours[hour]}))
+      .sort((x, y) => y.count - x.count || x.name.localeCompare(y.name));
+    return {hour, total: opens.reduce((n, o) => n + o.count, 0), top: opens.slice(0, top)};
+  });
+  return {
+    apps: rows,
+    byHour,
+    totals: {opens: rows.reduce((n, r) => n + r.count, 0), apps: rows.length},
+    recording: true,
+    suggestionsShown: s.settings.showSuggestions,
+    note: 'Counts opens started from Lancher (home, dock, drawer, folders, search), whether or not suggestions are shown. Hours are the phone\'s local time.',
+  };
+}
+
 const HELP = {
-  read: ['help', 'get_state', 'list_apps {filter?, category?, color?}', 'get_app {app}', 'list_icon_packs', 'list_widget_providers'],
+  read: ['help', 'get_state', 'list_apps {filter?, category?, color?}', 'get_app {app}', 'list_icon_packs', 'list_widget_providers',
+    'get_usage {app?, top?} (opens from Lancher per app and per hour of the day, phone time)'],
   apps: ['launch {app}', 'hide {app|apps}', 'unhide {app|apps}', 'rename_app {app, name|null}',
     'set_icon {app, url|path|text,bg?,fg?}', 'reset_icon {app}'],
   layout: ['pin {app, where:"home"|"dock", index?}', 'unpin {app, where?}', 'move {from:{area,index}, to:{area,index}}',
@@ -291,7 +337,7 @@ export async function handleBridgeCommand(raw: string): Promise<Result> {
       }
     }
     const out = await run(name, a);
-    if (a.cmd && !['help', 'ping', 'get_state', 'list_apps', 'get_app', 'export_layout', 'list_icon_packs', 'list_widget_providers', 'list_widgets', 'get_widget', 'check_update', 'list_actions', 'list_backups'].includes(a.cmd)) {
+    if (a.cmd && !['help', 'ping', 'get_state', 'list_apps', 'get_app', 'get_usage', 'export_layout', 'list_icon_packs', 'list_widget_providers', 'list_widgets', 'get_widget', 'check_update', 'list_actions', 'list_backups'].includes(a.cmd)) {
       toast(`Claude: ${String(a.cmd).replace(/_/g, ' ')}`);
     }
     return {ok: true, ...out, ...(backup ? {backup} : {})};
@@ -339,6 +385,8 @@ async function run(cmd: string, a: Args): Promise<Record<string, unknown>> {
       const app = resolveApp(a.app);
       return {app, categories: currentCategoryMap()[app.key]};
     }
+    case 'get_usage':
+      return usageReport(a);
     case 'launch':
       await launch(resolveApp(a.app).key);
       return {};
