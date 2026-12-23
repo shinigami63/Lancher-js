@@ -2,7 +2,7 @@
 import {native} from './native';
 import {launch} from './store/actions';
 import {customKey, placeOnPanel} from './store/panel';
-import {launcher, newId, runtime, toast} from './store/store';
+import {launcher, newId, openOverlay, runtime, toast} from './store/store';
 import type {ActionRun, CustomWidget, MediaInfo, WidgetPosition, WidgetShowWhen} from './types';
 import {norm} from './utils/search';
 import {newAppsWidget} from './widgetTemplates/newApps';
@@ -156,7 +156,10 @@ export function widgetMessage(widgetId: string, raw: string) {
       break;
     }
     case 'open':
-      if (SAFE_URL.test(String(m.url))) {
+      // The launcher's own forecast sheet, for a widget that shows the weather.
+      if (String(m.url) === 'lancher://weather') {
+        openOverlay({type: 'weather'});
+      } else if (SAFE_URL.test(String(m.url))) {
         native.openUrl(String(m.url));
       }
       break;

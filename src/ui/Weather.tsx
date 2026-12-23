@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {refreshWeather} from '../bootstrap';
 import {native} from '../native';
@@ -27,6 +27,11 @@ export function WeatherPanel() {
   const [picked, setPicked] = useState(0);
   const day = w?.days[picked] ? picked : 0;
   const info = w?.days[day];
+
+  // A widget can open this sheet with the home weather line off, so it fetches for itself.
+  useEffect(() => {
+    refreshWeather();
+  }, []);
 
   const refresh = (
     <Pressable

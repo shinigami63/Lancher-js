@@ -69,6 +69,7 @@ lancher.on(function (state) { /* runs now and on every change */ });
 | `lancher.media.open()` | opens the player app |
 | `lancher.launch("Camera")` | opens an app by name, package or key |
 | `lancher.openUrl("https://…")` | opens a link (`tel:`, `geo:` and app links too) |
+| `lancher.openUrl("lancher://weather")` | opens Lancher's own forecast sheet. Lancher 0.12.2+ |
 | `lancher.hide()` | puts a home widget away until its next moment (`showWhen`) |
 | `lancher.haptic()` | a small tap of vibration |
 | `lancher.run("restart-phone")` | runs `~/.lancher/actions/restart-phone.sh` in Termux in the background; returns a promise of its run (below). Lancher 0.11+ |

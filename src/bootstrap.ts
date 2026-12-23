@@ -68,7 +68,9 @@ export function refreshSystem() {
 let weatherBusy = false;
 export async function refreshWeather(force = false) {
   const w = launcher.get().settings.weather;
-  if (!w.enabled || w.lat === null || w.lon === null || weatherBusy) {
+  // The forecast sheet needs a reading even when the home screen line is off.
+  const open = runtime.get().overlays.some(o => o.type === 'weather');
+  if ((!w.enabled && !open) || w.lat === null || w.lon === null || weatherBusy) {
     return;
   }
   const cur = runtime.get().weather;
